@@ -1,0 +1,50 @@
+{
+  "name": "@priberry/datamap",
+  "version": "0.1.0",
+  "description": "What personal data your Supabase or Firebase app holds, where, and who can read it. Reads files; never runs code or reads values.",
+  "type": "module",
+  "bin": {
+    "datamap": "dist/datamap.mjs"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "THREAT-MODEL.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.18.0 || >=24.11.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check:dist": "node scripts/check-dist.mjs",
+    "rolelock": "node scripts/rolelock.mjs",
+    "test": "node scripts/test.mjs"
+  },
+  "license": "Apache-2.0",
+  "author": "Priberry",
+  "homepage": "https://priberry.com/datamap/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/priberry-data/datamap.git"
+  },
+  "bugs": {
+    "url": "https://github.com/priberry-data/datamap/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "registry": "https://registry.npmjs.org/"
+  },
+  "overrides": {
+    "@babel/types": "8.1.2",
+    "@babel/helper-string-parser": "8.1.2",
+    "@babel/helper-validator-identifier": "8.0.6",
+    "@pgsql/types": "18.0.0"
+  },
+  "devDependencies": {
+    "@babel/parser": "8.1.2",
+    "esbuild": "0.28.2",
+    "libpg-query": "18.2.4"
+  }
+}

@@ -1,0 +1,72 @@
+// Fix prompts to paste into a coding agent (Lovable, Bolt, v0, Replit, Cursor, Claude Code...).
+// Every name that comes from the project goes through Rolelock's name allowlist (safeName): a table, column, bucket
+// or policy name with anything but letters, digits, _ and $ becomes "an unusual name", so a hostile identifier can't
+// put instructions into a prompt. Prompts never carry code from the project, values or URLs.
+import { safeName, lintPrompt, stripUnsafe } from "./rolelock.mjs";
+import { CATEGORIES, CATEGORY_ORDER } from "./classify.mjs";
+
+const PERSONAL = new Set(["high", "medium"]);
+
+// Bucket and Firebase path names may hold "-", "/" and {wildcards}: allow those, still nothing that reads as prose.
+const PATHISH = /^[A-Za-z0-9_$.{}=*/-]{1,120}$/;
+const safePathName = (s) => (PATHISH.test(String(s)) && !String(s).includes("..") ? String(s) : "an unusual name");
+
+export function personalColumns(e, max = 6) {
+  return e.columns.filter((c) => c.categories.some((x) => PERSONAL.has(x.confidence)));
+}
+
+function what(e) {
+  const cols = personalColumns(e).map((c) => safeName(c.name));
+  const cats = CATEGORY_ORDER.filter((c) => e.categories.some((x) => x.category === c && PERSONAL.has(x.confidence))).map((c) => CATEGORIES[c]);
+  if (cols.length) return `columns that look like personal data (${[...new Set(cols)].slice(0, 8).join(", ")}${cols.length > 8 ? " and more" : ""})`;
+  return `data that looks personal by its name (${cats.join(", ")})`;
+}
+
+function relName(e) {
+  const parts = [e.schema ?? "public", e.name].map((p) => safeName(p));
+  return parts.includes("an unusual name") ? "a table with an unusual name" : parts.join(".");
+}
+
+const policyNames = (e) => [...new Set(e.evidence.filter((x) => x.policy != null && (x.reads === "anyone" || x.reads === "signed-in" || x.reads === "unknown")).map((x) => safeName(x.policy)))];
+
+export function fixPromptFor(e) {
+  const at = e.at?.file ? ` (Data Map found it in ${safePathName(e.at.file)})` : "";
+  let text = null;
+  if (e.platform === "supabase" && (e.kind === "table" || e.kind === "view")) {
+    const t = relName(e);
+    const kindWord = e.kind === "view" ? "view" : "table";
+    const head = `In my Supabase project, the ${kindWord} ${t}${at} has ${what(e)}.`;
+    const ownerPolicy = `add a SELECT policy so each signed-in user reads only their own rows, for example using ((select auth.uid()) = user_id) with the column that holds the owner's id`;
+    const pub = "If some columns really must be public, move only those into a separate view or table and leave the personal ones out.";
+    const end = "Write the change as a new migration, show it to me before applying it, and then list who can read this " + kindWord + " afterwards.";
+    const policies = policyNames(e);
+    if (e.kind === "view" && e.why.some((w) => /owner's rights/.test(w))) {
+      text = `${head} The view runs with its owner's rights, so Row Level Security on its tables doesn't apply, and ${e.reach === "anyone" ? "anyone with the public anon key" : "any signed-in user"} can read every row through it. Recreate the view with (security_invoker = true) so the tables' own policies apply, or revoke select on it from anon and authenticated if the app doesn't read it from the browser. ${end}`;
+    } else if (e.reach === "anyone" && e.why.includes("Row Level Security is off")) {
+      text = `${head} Row Level Security is off on it, so anyone with the public anon key can read every row. Turn Row Level Security on for ${t}, then ${ownerPolicy}. Don't add any policy for anon. ${pub} ${end}`;
+    } else if (e.reach === "anyone") {
+      text = `${head} A SELECT policy${policies.length ? ` (${policies.join(", ")})` : ""} lets anyone with the public anon key read every row. Replace it: ${ownerPolicy}, and give anon no SELECT policy. ${pub} ${end}`;
+    } else if (e.reach === "signed-in") {
+      text = `${head} ${e.why.includes("Row Level Security is off") ? "Row Level Security is off and anon has no select grant, so any signed-in user can read every row." : `A SELECT policy${policies.length ? ` (${policies.join(", ")})` : ""} lets any signed-in user read every row, not only their own.`} Anyone can sign up, so this is close to public. Change it: ${ownerPolicy}. If users must see each other's rows (a team or a shared list), limit it to members of the same team, and move personal columns they don't need out of reach. ${end}`;
+    } else {
+      text = `${head} Data Map couldn't work out from the migrations who can read it. Look at its grants, whether Row Level Security is on, and every SELECT policy on it (also any made in the Supabase dashboard). Tell me in plain words who can read which rows today: anyone with the anon key, any signed-in user, only the row's owner, or only the service role. If it is more than the row's owner, ${ownerPolicy}. Don't change anything until you've shown me what you found.`;
+    }
+  } else if (e.platform === "supabase" && e.kind === "bucket") {
+    const b = safePathName(e.name);
+    if (e.reach === "anyone") text = `In my Supabase project, the storage bucket ${b}${at} has ${what(e)}, and anyone can download its files. Make the bucket private (public = false) in a new migration, add storage policies on storage.objects so each signed-in user reads only files in their own folder (for example (storage.foldername(name))[1] = (select auth.uid())::text), and change the app to show files with signed URLs that expire. Show me the migration and the code changes before applying them.`;
+    else if (e.reach === "signed-in") text = `In my Supabase project, any signed-in user can read every file in the storage bucket ${b}${at}, which has ${what(e)}. Change the SELECT policy on storage.objects for this bucket so each user reads only files in their own folder (for example (storage.foldername(name))[1] = (select auth.uid())::text). Show me the migration before applying it.`;
+    else text = `In my Supabase project, Data Map couldn't tell who can read the storage bucket ${b}${at}, which has ${what(e)}. Check whether the bucket is public and list every policy on storage.objects that applies to it, then tell me in plain words who can download its files. Don't change anything until you've shown me what you found.`;
+  } else if (e.platform === "firebase") {
+    const p = safePathName(e.name);
+    const file = e.at?.file && /rules/.test(e.at.file) ? safePathName(e.at.file) : e.kind === "rtdb-path" ? "database.rules.json" : e.kind === "storage-path" ? "storage.rules" : "firestore.rules";
+    const at = e.at?.file && !/rules/.test(e.at.file) ? ` (Data Map found it in ${safePathName(e.at.file)})` : "";
+    const owner = e.kind === "rtdb-path" ? `".read": "auth != null && auth.uid === $uid" under a $uid key` : e.kind === "storage-path" ? "allow read: if request.auth != null && request.auth.uid == userId, with the user's id as a folder in the path" : "allow read: if request.auth != null && request.auth.uid == userId (or == resource.data.ownerId, with the field that holds the owner's id)";
+    if (e.reach === "anyone") text = `In my Firebase project, ${file}${at} lets anyone read ${p}, which has ${what(e)}. Change the read rule so only the owner can read their own data: ${owner}. Keep anything that must be public in a separate collection without personal fields. Show me the new rules and how to test them in the Firebase emulator before deploying.`;
+    else if (e.reach === "signed-in") text = `In my Firebase project, ${file}${at} lets any signed-in user read ${p}, which has ${what(e)}. Anyone can sign up, so this is close to public. Change the read rule so only the owner can read their own data: ${owner}. Show me the new rules and how to test them in the Firebase emulator before deploying.`;
+    else text = `In my Firebase project, Data Map couldn't tell who can read ${p}${at}, which has ${what(e)}. Find the rules that apply to it (${file}, or the Firebase console if the file isn't in the project) and tell me in plain words who can read it. Don't change anything until you've shown me what you found.`;
+  }
+  if (!text) return null;
+  const clean = stripUnsafe(text);
+  if (lintPrompt(clean).length) return null;
+  return clean;
+}

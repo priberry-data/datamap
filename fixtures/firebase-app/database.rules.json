@@ -1,0 +1,13 @@
+{
+  // Realtime Database rules (fake).
+  "rules": {
+    "locations": {
+      ".read": true
+    },
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}

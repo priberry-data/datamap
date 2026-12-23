@@ -1,0 +1,50 @@
+# Every action is pinned to a full commit hash; no pull_request_target; no event text inside run:; no caches;
+# least-privilege permissions. Runs are never cancelled in progress.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, Node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
+        node: ["22.18.0", "24"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Install the build tools (lockfile only, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Tests
+        run: npm test
+      - name: The package works when installed on its own
+        run: |
+          d="$(mktemp -d)"
+          npm pack --silent --pack-destination "$d"
+          cd "$d" && echo '{"private":true}' > package.json
+          npm install --ignore-scripts --no-audit --no-fund ./*.tgz
+          npx --no-install datamap "$GITHUB_WORKSPACE/fixtures/lovable-app" | grep "anyone with the public key"

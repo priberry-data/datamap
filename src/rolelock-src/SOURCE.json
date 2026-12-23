@@ -1,0 +1,24 @@
+{
+  "from": "https://github.com/priberry-data/rolelock",
+  "release": "v0.1.2",
+  "commit": "866ee5b0233593941f92d61f20d7c7c1554f6019",
+  "license": "Apache-2.0",
+  "files": {
+    "core/ids.mjs": "c585641b7494592bd2ddcc904e3628ecde9f4e55f8fa7f12ee2901b03e5953ff",
+    "core/privileged.mjs": "c5eab4a138fa1f85ba6f941ffc5524fa7fdf0baa698ac08ed03bfda53860cb0c",
+    "core/projects.mjs": "f64130b5f45fe8bd1e01483b795c4147cda76a5f5084ed74aa4607a0d93c1dd3",
+    "core/prompts.mjs": "30c58d3fdaef8f070a3ab02a58bb34cd997ed9cd8de14aeb612f9701dcccf018",
+    "core/sql/ast.mjs": "8d91ec41db92ab7037e143a5b82d4510740037b6755ffadf344c0d3eacf4a41e",
+    "core/sql/derive.mjs": "9506e4ddddda6e2b62fbfa4b20321d994bee2c92cad42b66e7d95b76854d30b9",
+    "core/sql/parse.mjs": "6d98620bbf9025412cce5fc50cc77e35615938295df43386af6d83f2d1db605f",
+    "core/sql/plpgsql.mjs": "d2a1eb38d65529df59a4935a4921264b1bb469c20b5c3f077d3bb020ed2163a8",
+    "core/sql/state.mjs": "98b3621dde7df44b2274533c85a1447e031b3ef82ecc3ae868ec102a0644cdad",
+    "core/ts/parse.mjs": "a31a84fb49450e1e74b1fc19aecb053077cdea8c456366e1143c4d45d947d0c0",
+    "core/util.mjs": "91bafaa051adeada253c4ee02de923dbdd1aa77f6f4767307f6b774277c86f95",
+    "io/ignore.mjs": "8de3f53dec9d7f9c1874856b79d93355773f31360e340e2477d056f5b9519e88",
+    "io/load-bundle.mjs": "ab0b470410f2619d4705341bae1d519dda05b8ceaced818f171e5d52f97a27c4",
+    "io/load.mjs": "502dc3f6684d33853a9dcedcffc74ec8af4224e9efc47d091e5c7bf1bd54b7fb",
+    "io/read-file.mjs": "b06aeeed18fd744037464f1f275316c650e6721cbc9bfeac246f63a8ce46c87b",
+    "io/walk.mjs": "339183ac57400ca62f352a7eebf1961128999a4b7374f517ac484be6a853292e"
+  }
+}
