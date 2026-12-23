@@ -23,7 +23,7 @@
   },
   "license": "Apache-2.0",
   "author": "Priberry",
-  "homepage": "https://priberry.com/datamap/",
+  "homepage": "https://priberry.com/data-map/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/priberry-data/datamap.git"
