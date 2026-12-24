@@ -162,8 +162,11 @@ test("a warning is taken back when the doubt is about the policy that opens the 
   const OPEN = "create policy p on t for select to authenticated using (true);";
   const DROP = "do $$ declare p record; begin for p in select policyname from pg_policies where tablename = 't' loop execute format('drop policy if exists %I on t', p.policyname); end loop; end $$;";
   const get = async (files) => find(await mapTree(files), "t").reach;
-  assert.equal(await get({ "supabase/migrations/1_a.sql": T + OPEN + DROP + "create policy own on t for select using (auth.uid() = user_id);" }), "unknown");
-  assert.equal(await get({ "supabase/migrations/1_a.sql": T + "create policy p on t for select using (true);" + DROP }), "unknown");
+  assert.equal(await get({ "supabase/migrations/1_a.sql": T + OPEN + "\n" + DROP + "create policy own on t for select using (auth.uid() = user_id);" }), "unknown");
+  assert.equal(await get({ "supabase/migrations/1_a.sql": T + "create policy p on t for select using (true);\n" + DROP }), "unknown");
+  assert.equal(await get({ "supabase/migrations/1_a.sql": T + DROP + "create policy p on t for select using (true);" }), "anyone", "the block ran before the open policy was made");
+  assert.equal(await get({ "supabase/migrations/1_a.sql": T + DROP + "\n" + OPEN }), "signed-in");
+  assert.equal(await get({ "supabase/migrations/1_a.sql": T + OPEN, "supabase/migrations/2_b.sql": DROP }), "unknown");
   assert.equal(await get({ "supabase/migrations/1_a.sql": T, "docs/old.sql": OPEN }), "unknown");
   assert.equal(await get({ "schema.sql": T + OPEN }), "signed-in", "no migrations at all: the loose file is the schema");
 });

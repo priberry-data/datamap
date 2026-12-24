@@ -22321,7 +22321,7 @@ function relationReach(model, rel, ctx) {
   const name = rel.name;
   if (r.level === "anyone" && r.rlsOff && model.unknownEffects.some((u) => u.rls)) return { ...r, level: "unknown", why: [...r.why, "a loop Data Map couldn't follow switches Row Level Security on for some tables, and this may be one"] };
   const open = r.evidence.filter((x) => x.reads === "anyone" || x.reads === "signed-in");
-  if (open.length && (r.level === "anyone" || r.level === "signed-in") && ctx.doTexts.some((t) => /\bdrop\s+policy\b/.test(t) && namesIt(t, name))) return { ...r, level: "unknown", why: [...r.why, ...uncertain] };
+  if (open.length && (r.level === "anyone" || r.level === "signed-in") && open.every((x) => ctx.dropBlocks.some((d) => namesIt(d.text, name) && comesAfter(d, x.at, ctx)))) return { ...r, level: "unknown", why: [...r.why, ...uncertain] };
   if (r.level === "signed-in" && (r.rlsOff ? isAppliedPath(rel.where?.file ?? "") : open.some((x) => isAppliedPath(x.at?.file ?? "")) || !ctx.applied)) return uncertain.length ? { ...r, why: [...r.why, ...uncertain] } : r;
   if (uncertain.length && r.level !== "anyone") return { ...r, level: "unknown", why: [...r.why, ...uncertain] };
   return r;
@@ -22494,7 +22494,9 @@ function supabaseFromCode(files, { unreadSql = [], texts = /* @__PURE__ */ new M
   const doTexts = parsedFiles.flatMap((p) => p.statements.filter((st) => st.kind === "DoStmt" && doBlockMayChangeAccess(st.text)).map((st) => st.text.toLowerCase()));
   const ACCESS = /* @__PURE__ */ new Set(["AlterTableStmt", "CreatePolicyStmt", "AlterPolicyStmt", "DropStmt", "GrantStmt", "RenameStmt", "ViewStmt", "AlterOwnerStmt", "DoStmt", "CreateFunctionStmt"]);
   const looseTexts = parsedFiles.filter((p) => !isAppliedPath(p.path)).flatMap((p) => p.statements.filter((st) => ACCESS.has(st.kind)).map((st) => st.text.toLowerCase()));
-  const ctx = { unreadSql, unparsedTexts, doTexts, looseTexts, applied: parsedFiles.some((p) => isAppliedPath(p.path)) };
+  const dropBlocks = parsedFiles.flatMap((p, order) => p.statements.filter((st) => st.kind === "DoStmt" && /\bdrop\s+policy\b/i.test(st.text) && doBlockMayChangeAccess(st.text)).map((st) => ({ text: st.text.toLowerCase(), order, line: st.line })));
+  const fileOrder = new Map(parsedFiles.map((p, i) => [p.path, i]));
+  const ctx = { dropBlocks, fileOrder, unreadSql, unparsedTexts, doTexts, looseTexts, applied: parsedFiles.some((p) => isAppliedPath(p.path)) };
   const blind = unreadSql.length > 0 || model.unknownEffects.some(anyTable);
   const named = (texts2, f) => texts2.some((t) => namesIt(t, f.name));
   ctx.proof = {
@@ -22557,7 +22559,7 @@ function supabaseFromCode(files, { unreadSql = [], texts = /* @__PURE__ */ new M
   if (fullModel.unknownEffects.length) notes.push({ code: "sql-unmodelled", count: fullModel.unknownEffects.length, setAside: fullModel.unknownEffects.length - model.unknownEffects.length, where: fullModel.unknownEffects.slice(0, 20).map((u) => ({ file: u.file, line: u.line, code: u.code })) });
   return { relations, buckets, notes, hasStorageObjects: !!objects };
 }
-var where, columnName, mentionsBucketId, namesIt, anyTable, rightsTaken, NESTED_FUNCTION, NOT_ABOUT_READING, SQL_TEST_PATH;
+var where, columnName, mentionsBucketId, comesAfter, namesIt, anyTable, rightsTaken, NESTED_FUNCTION, NOT_ABOUT_READING, SQL_TEST_PATH;
 var init_supabase = __esm({
   "src/supabase.mjs"() {
     init_rolelock();
@@ -22579,6 +22581,10 @@ var init_supabase = __esm({
         return !found;
       }, 2e4);
       return found;
+    };
+    comesAfter = (d, at, ctx) => {
+      const f = ctx.fileOrder.get(at?.file);
+      return f === void 0 || d.order > f || d.order === f && d.line > at.line;
     };
     namesIt = (text2, name) => {
       const n = name.toLowerCase();

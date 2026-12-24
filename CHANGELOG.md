@@ -11,6 +11,8 @@
 - Fixed: dynamic SQL that can't let anyone new in (a trigger, a constraint, a dropped policy, rights on a function) made
   every table "unknown".
 - A table any signed-in user can read is now reported as that, with the doubt next to it, not as "unknown".
+- A warning is taken back to "unknown" in two cases: a later `DO` block drops policies it finds at run time, or the open
+  policy is only in a SQL file that isn't a migration.
 - A policy that opens only some rows (`is_public = true`) says so in its reasons.
 
 ## 0.1.0
