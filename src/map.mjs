@@ -25,6 +25,11 @@ function mergeCats(list) {
 function entry({ platform, kind, schema = null, name, columns = [], reach, why = [], at = null, evidence = [], sources = [], viaFunctions = [], tableName = null }) {
   const cols = columns.map((c) => ({ name: c.name, type: c.type ?? null, categories: classifyColumn(c.name, c.type, tableName ?? name), from: c.from ?? sources }));
   const containerCats = ["bucket", "collection", "rtdb-path", "storage-path"].includes(kind) ? classifyContainerName(name) : [];
+  // What a function hands back, narrowed to the personal columns of this table.
+  const via = viaFunctions
+    .filter((v) => reach !== "anyone" && !(reach === "signed-in" && v.by === "signed-in"))
+    .map(({ wholeRow, gives, ...v }) => ({ ...v, columns: cols.filter((c) => c.categories.some((x) => PERSONAL.has(x.confidence)) && (wholeRow || gives.includes(c.name))).map((c) => c.name) }))
+    .filter((v) => v.columns.length);
   const categories = mergeCats([...cols.flatMap((c) => c.categories), ...containerCats]);
   return {
     id: `${platform}:${kind}:${schema ? `${schema}.` : ""}${name}`,
@@ -43,7 +48,7 @@ function entry({ platform, kind, schema = null, name, columns = [], reach, why =
     why,
     at,
     evidence,
-    viaFunctions: viaFunctions.filter((v) => reach !== "anyone" && !(reach === "signed-in" && v.by === "signed-in")),
+    viaFunctions: via,
     sources: [...new Set(sources)].sort(compareBytes),
     live: null,
   };
@@ -89,6 +94,7 @@ export async function buildMap({ files, unread = [], capped = null, dir = "." },
   const onlyFromCode = (kind, schema, name, at, src) => ({
     platform: "supabase", kind, schema, name, columns: [], reach: "unknown", at, evidence: [], sources: [],
     why: [sqlFiles.length ? `no SQL file creates it (it may have been made in the dashboard), so its rules aren't in the project` : "the project has no SQL files, so its rules aren't in the project"],
+    viaFunctions: sb.viaFunctions.get(`${schema}\u0000${name}`) ?? [],
     _src: src,
   });
   for (const t of app.types.values()) {

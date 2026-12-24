@@ -13,8 +13,8 @@
 - A table any signed-in user can read is now reported as that, with the doubt next to it, not as "unknown".
 - A warning is taken back to "unknown" in two cases: a later `DO` block drops policies it finds at run time, or the open
   policy is only in a SQL file that isn't a migration.
-- New "also" line: a table that is also read by an owner-rights database function outsiders can call, when nothing in the
-  function looks at who is calling. The table's own answer doesn't change. In JSON: `viaFunctions`.
+- New "also" line: an owner-rights database function that outsiders can call, that never looks at who is calling, and that
+  can hand back a personal column of the table. The table's own answer doesn't change. In JSON: `viaFunctions`.
 - A policy that opens only some rows (`is_public = true`) says so in its reasons.
 
 ## 0.1.0

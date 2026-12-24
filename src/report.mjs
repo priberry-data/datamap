@@ -27,14 +27,16 @@ export function personalColumnNames(e) {
 
 const short = (e) => `${s(e.display)} (${personalColumnNames(e).slice(0, 5).map(s).join(", ")}${personalColumnNames(e).length > 5 ? ", ..." : ""})`;
 
-// Functions that read the table past its rules (src/functions.mjs). Said beside the answer, which stays as it is.
+// Functions that hand back the table's personal columns past its rules (src/functions.mjs). Said beside the answer,
+// which stays as it is.
 export function functionLine(e) {
   const v = e.viaFunctions ?? [];
   if (!v.length || e.reach === "anyone") return null; // live mode may have found the table open
   const by = v.some((x) => x.by === "anyone") ? "anyone" : "any signed-in user";
-  const names = [...new Set(v.filter((x) => (by === "anyone") === (x.by === "anyone")).map((x) => `${s(x.function)}()`))];
-  const many = names.length > 1;
-  return `${by} can call ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}, which ${many ? "read" : "reads"} it past these rules and never ${many ? "look" : "looks"} at who is calling. Check what ${many ? "they hand" : "it hands"} back.`;
+  const hit = v.filter((x) => (by === "anyone") === (x.by === "anyone"));
+  const names = [...new Set(hit.map((x) => `${s(x.function)}()`))];
+  const cols = [...new Set(hit.flatMap((x) => x.columns))];
+  return `${by} can call ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}, which can hand back ${cols.slice(0, 4).map(s).join(", ")}${cols.length > 4 ? ", ..." : ""} past these rules and never ${names.length > 1 ? "look" : "looks"} at who is calling. Check that this is meant.`;
 }
 
 // The opening sentences, e.g. "7 tables hold personal data. 2 can be read by anyone with the public key: profiles (email, phone), ..."
@@ -67,7 +69,7 @@ export function headline(result) {
   if (checked) lines.push(`${checked} can be read only by signed-in users who pass a check in the files, such as a role or a team.`);
   const via = personal.filter(functionLine).length;
   if (narrow) lines.push(`${narrow} ${narrow === 1 ? "is" : "are"} limited to the owner or the service role in the files.`);
-  if (via) lines.push(`${via} of these ${via === 1 ? "is" : "are"} also read by database functions that outsiders can call and that never look at who is calling: see "also" in the map.`);
+  if (via) lines.push(`${via} of these ${via === 1 ? "has" : "have"} a side door: a database function outsiders can call that can hand back personal data past the rules. See "also" in the map.`);
   return lines;
 }
 

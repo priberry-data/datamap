@@ -22194,7 +22194,30 @@ function readBody2(f) {
   const ctes = /* @__PURE__ */ new Set();
   const calls = /* @__PURE__ */ new Set();
   let caller = false;
+  const gives = /* @__PURE__ */ new Set();
+  const aliases = /* @__PURE__ */ new Map();
+  let star = false;
+  const collect = (root) => walk(root, (t, n) => {
+    if (t === "SelectStmt") return false;
+    if (t === "ColumnRef") {
+      const last = n.fields?.at(-1);
+      if (last?.String) gives.add(last.String.sval);
+    }
+    return true;
+  }, 5e4);
+  const selected = (sel) => {
+    for (const x of sel.targetList ?? []) collect(x);
+    return (sel.targetList ?? []).some((x) => x.ResTarget?.val?.ColumnRef?.fields?.at(-1)?.A_Star);
+  };
+  for (const e of f.body?.plpgsql?.exprs ?? []) walk(e.node, (t, n) => {
+    if (t === "FuncCall" && /json|row/.test(strings(n.funcname).at(-1) ?? "")) collect(n);
+  }, 5e4);
   for (const node of nodesOf(f)) {
+    walk(node, (type, n) => {
+      if (type === "SelectStmt" && selected(n) && f.language === "sql") star = true;
+      if (type === "RangeSubselect" && n.subquery?.SelectStmt && selected(n.subquery.SelectStmt)) star = true;
+      if (type === "RangeVar" && n.alias) aliases.set(n.alias.aliasname, n.relname);
+    }, 5e4);
     walk(node, (type, n) => {
       if (type === "CommonTableExpr") ctes.add(n.ctename);
       else if (type === "RangeVar") tables.push(rangeVarName(n));
@@ -22206,7 +22229,7 @@ function readBody2(f) {
       }
     }, 5e4);
   }
-  return { tables: tables.filter((t) => t && (t.schema || !ctes.has(t.name))), calls, caller };
+  return { tables: tables.filter((t) => t && (t.schema || !ctes.has(t.name))), calls, caller, gives, whole: (table) => star || gives.has(table) || [...aliases].some(([a, t]) => t === table && gives.has(a)) };
 }
 function functionReads(model, { doubt = () => false } = {}) {
   const all = [...model.functions.values()];
@@ -22227,21 +22250,25 @@ function functionReads(model, { doubt = () => false } = {}) {
   for (const f of all) {
     if (f.kind !== "function" || f.schema !== "public" || !f.securityDefiner || f.body?.read !== "full" || !returnsRows(f)) continue;
     const by = canExecute(f, "anon").granted ? "anyone" : canExecute(f, "authenticated").granted ? "signed-in" : null;
-    if (!by || doubt(f) || asksCaller(f)) continue;
+    if (!by || doubt(f) || f.inArgs.some((a) => SECRET.test(a.name ?? "")) || asksCaller(f)) continue;
+    const rowOf = f.returns?.name ?? null;
+    const outs = f.args.filter((a) => ["FUNC_PARAM_OUT", "FUNC_PARAM_INOUT", "FUNC_PARAM_TABLE"].includes(a.mode)).map((a) => a.name);
+    const gives = [.../* @__PURE__ */ new Set([...body(f).gives, ...outs])];
     for (const t of new Set(body(f).tables.map((x) => `${x.schema ?? "public"}\0${x.name}`))) {
       if (!out.has(t)) out.set(t, []);
       const list = out.get(t);
-      if (!list.some((x) => x.function === f.name && x.by === by)) list.push({ function: f.name, by, at: f.where?.file ? { file: f.where.file, line: f.where.line } : null });
+      if (!list.some((x) => x.function === f.name && x.by === by)) list.push({ function: f.name, by, wholeRow: rowOf === t.split("\0")[1] || /^(jsonb?|record)$/.test(rowOf ?? "") && body(f).whole(t.split("\0")[1]), gives, at: f.where?.file ? { file: f.where.file, line: f.where.line } : null });
     }
   }
   return out;
 }
-var SCALAR, CALLER, nodesOf, returnsRows;
+var SCALAR, CALLER, SECRET, nodesOf, returnsRows;
 var init_functions = __esm({
   "src/functions.mjs"() {
     init_rolelock();
     SCALAR = /* @__PURE__ */ new Set(["bool", "boolean", "void", "trigger", "event_trigger", "int2", "int4", "int8", "integer", "bigint", "smallint", "numeric", "float4", "float8", "uuid", "date", "time", "timetz", "timestamp", "timestamptz", "interval"]);
     CALLER = /^(uid|jwt|role|email)$/;
+    SECRET = /(^|_)(token|secret|otp|password|passcode|passwd|pin|hash)$/i;
     nodesOf = (f) => [...f.body?.sql ?? [], ...f.body?.plpgsql?.statements ?? [], ...f.body?.plpgsql?.exprs ?? []].map((x) => x.node);
     returnsRows = (f) => {
       if (f.returnsTrigger) return false;
@@ -22632,7 +22659,7 @@ function supabaseFromCode(files, { unreadSql = [], texts = /* @__PURE__ */ new M
   if (unparsed.length) notes.push({ code: "sql-unparsed", count: unparsed.length, where: unparsed.slice(0, 20) });
   if (leftOut.temp || leftOut.test) notes.push({ code: "left-out", temp: leftOut.temp, test: leftOut.test });
   if (fullModel.unknownEffects.length) notes.push({ code: "sql-unmodelled", count: fullModel.unknownEffects.length, setAside: fullModel.unknownEffects.length - model.unknownEffects.length, where: fullModel.unknownEffects.slice(0, 20).map((u) => ({ file: u.file, line: u.line, code: u.code })) });
-  return { relations, buckets, notes, hasStorageObjects: !!objects };
+  return { relations, buckets, notes, viaFunctions, hasStorageObjects: !!objects };
 }
 var where, columnName, mentionsBucketId, comesAfter, namesIt, anyTable, rightsTaken, NESTED_FUNCTION, NOT_ABOUT_READING, SQL_TEST_PATH;
 var init_supabase = __esm({
@@ -23284,6 +23311,7 @@ function mergeCats(list) {
 function entry({ platform, kind, schema = null, name, columns = [], reach, why = [], at = null, evidence = [], sources = [], viaFunctions = [], tableName = null }) {
   const cols = columns.map((c) => ({ name: c.name, type: c.type ?? null, categories: classifyColumn(c.name, c.type, tableName ?? name), from: c.from ?? sources }));
   const containerCats = ["bucket", "collection", "rtdb-path", "storage-path"].includes(kind) ? classifyContainerName(name) : [];
+  const via = viaFunctions.filter((v) => reach !== "anyone" && !(reach === "signed-in" && v.by === "signed-in")).map(({ wholeRow, gives, ...v }) => ({ ...v, columns: cols.filter((c) => c.categories.some((x) => PERSONAL2.has(x.confidence)) && (wholeRow || gives.includes(c.name))).map((c) => c.name) })).filter((v) => v.columns.length);
   const categories = mergeCats([...cols.flatMap((c) => c.categories), ...containerCats]);
   return {
     id: `${platform}:${kind}:${schema ? `${schema}.` : ""}${name}`,
@@ -23302,7 +23330,7 @@ function entry({ platform, kind, schema = null, name, columns = [], reach, why =
     why,
     at,
     evidence,
-    viaFunctions: viaFunctions.filter((v) => reach !== "anyone" && !(reach === "signed-in" && v.by === "signed-in")),
+    viaFunctions: via,
     sources: [...new Set(sources)].sort(compareBytes),
     live: null
   };
@@ -23351,6 +23379,7 @@ async function buildMap({ files, unread = [], capped = null, dir = "." }, option
     evidence: [],
     sources: [],
     why: [sqlFiles.length ? `no SQL file creates it (it may have been made in the dashboard), so its rules aren't in the project` : "the project has no SQL files, so its rules aren't in the project"],
+    viaFunctions: sb.viaFunctions.get(`${schema}\0${name}`) ?? [],
     _src: src
   });
   for (const t of app.types.values()) {
@@ -23540,9 +23569,10 @@ function functionLine(e) {
   const v = e.viaFunctions ?? [];
   if (!v.length || e.reach === "anyone") return null;
   const by = v.some((x) => x.by === "anyone") ? "anyone" : "any signed-in user";
-  const names = [...new Set(v.filter((x) => by === "anyone" === (x.by === "anyone")).map((x) => `${s(x.function)}()`))];
-  const many = names.length > 1;
-  return `${by} can call ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}, which ${many ? "read" : "reads"} it past these rules and never ${many ? "look" : "looks"} at who is calling. Check what ${many ? "they hand" : "it hands"} back.`;
+  const hit = v.filter((x) => by === "anyone" === (x.by === "anyone"));
+  const names = [...new Set(hit.map((x) => `${s(x.function)}()`))];
+  const cols = [...new Set(hit.flatMap((x) => x.columns))];
+  return `${by} can call ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}, which can hand back ${cols.slice(0, 4).map(s).join(", ")}${cols.length > 4 ? ", ..." : ""} past these rules and never ${names.length > 1 ? "look" : "looks"} at who is calling. Check that this is meant.`;
 }
 function headline(result) {
   const personal = result.entries.filter((e) => e.personal);
@@ -23573,7 +23603,7 @@ function headline(result) {
   if (checked) lines.push(`${checked} can be read only by signed-in users who pass a check in the files, such as a role or a team.`);
   const via = personal.filter(functionLine).length;
   if (narrow) lines.push(`${narrow} ${narrow === 1 ? "is" : "are"} limited to the owner or the service role in the files.`);
-  if (via) lines.push(`${via} of these ${via === 1 ? "is" : "are"} also read by database functions that outsiders can call and that never look at who is calling: see "also" in the map.`);
+  if (via) lines.push(`${via} of these ${via === 1 ? "has" : "have"} a side door: a database function outsiders can call that can hand back personal data past the rules. See "also" in the map.`);
   return lines;
 }
 function render(result, { color = false } = {}) {

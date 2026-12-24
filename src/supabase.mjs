@@ -396,5 +396,5 @@ export function supabaseFromCode(files, { unreadSql = [], texts = new Map() } = 
   if (unparsed.length) notes.push({ code: "sql-unparsed", count: unparsed.length, where: unparsed.slice(0, 20) });
   if (leftOut.temp || leftOut.test) notes.push({ code: "left-out", temp: leftOut.temp, test: leftOut.test });
   if (fullModel.unknownEffects.length) notes.push({ code: "sql-unmodelled", count: fullModel.unknownEffects.length, setAside: fullModel.unknownEffects.length - model.unknownEffects.length, where: fullModel.unknownEffects.slice(0, 20).map((u) => ({ file: u.file, line: u.line, code: u.code })) });
-  return { relations, buckets, notes, hasStorageObjects: !!objects };
+  return { relations, buckets, notes, viaFunctions, hasStorageObjects: !!objects };
 }

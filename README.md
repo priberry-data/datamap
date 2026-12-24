@@ -130,11 +130,10 @@ DATAMAP_SUPABASE_KEY=<your anon or publishable key> \
   to it: look at who can insert into the table the check reads.
   Firebase rules: `true`, `false`, `request.auth != null`, `request.auth.uid == <path variable or resource.data
   field>`, and functions with no arguments.
-- **What functions hand back.** An owner-rights (`security definer`) database function can return rows whatever the
-  table's rules say. When outsiders can call one and nothing in it looks at who is calling, Data Map adds an "also"
-  line to each table it reads. It doesn't work out what comes back: the function may return a total, or need a secret
-  code. It leaves out functions it can't read in full, and edge functions using the secret key. Rolelock checks some
-  of those.
+- **All that functions hand back.** An owner-rights (`security definer`) database function can return rows whatever the
+  table's rules say. When outsiders can call one, nothing in it looks at who is calling, and the files show it can hand
+  back a personal column, Data Map adds an "also" line to that table. It leaves out functions that ask for a token or a
+  password, ones it can't read in full, and edge functions using the secret key. Rolelock checks some of those.
 - **Who signs up.** "Any signed-in user" is close to "anyone" when sign-up is open. Data Map doesn't read your
   sign-up settings.
 

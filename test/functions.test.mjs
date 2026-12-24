@@ -17,9 +17,9 @@ test("an owner-rights function anyone can call is named beside the table, and th
   const { r, e } = await map(list);
   assert.equal(e.reach, "owner");
   assert.deepEqual(e.viaFunctions.map((v) => [v.function, v.by, v.at.line]), [["list_people", "anyone", 4]]);
-  assert.match(functionLine(e), /^anyone can call list_people\(\), which reads it past these rules and never looks at who is calling/);
+  assert.match(functionLine(e), /^anyone can call list_people\(\), which can hand back email, phone past these rules and never looks at who is calling\. Check that this is meant\.$/);
   assert.match(toMarkdown(r), /<br>also: anyone can call list/);
-  assert.match(headline(r).join("\n"), /1 of these is also read by database functions/);
+  assert.match(headline(r).join("\n"), /1 of these has a side door/);
 });
 
 test("the ways to call it are followed: locked to signed-in users, half locked, and locked", async () => {
@@ -57,5 +57,30 @@ test("nothing is added to a table that is already open, and long lists are cut",
   assert.equal(open.e.reach, "anyone");
   assert.deepEqual(open.e.viaFunctions, []);
   const many = await map([1, 2, 3, 4, 5].map((i) => list.replace("list_people", `f${i}`)).join("\n"));
-  assert.match(functionLine(many.e), /f1\(\), f2\(\), f3\(\) and 2 more, which read it past these rules and never look at who is calling\. Check what they hand back\.$/);
+  assert.match(functionLine(many.e), /f1\(\), f2\(\), f3\(\) and 2 more, which can hand back email, phone past these rules and never look at who is calling/);
+});
+
+test("only functions that can hand back a personal column are named", async () => {
+  const cols = async (sql) => (await map(sql)).e.viaFunctions.map((v) => [v.function, v.columns.join()]);
+  const fn = (name, args, ret, body) => `create function ${name}(${args}) returns ${ret} language sql security definer as $$ ${body} $$;`;
+  const pl = (name, ret, body) => `create function ${name}() returns ${ret} language plpgsql security definer as $$ ${body} $$;`;
+  assert.deepEqual(await cols(fn("total", "", "json", "select json_build_object('n', count(*)) from people")), [], "a total");
+  assert.deepEqual(await cols(fn("ids", "e text", "table (id uuid)", "select id from people where email = e")), [], "searched by email, gives an id");
+  assert.deepEqual(await cols(fn("mail", "i uuid", "text", "select email from people where id = i")), [["mail", "email"]]);
+  assert.deepEqual(await cols(fn("whole", "", "json", "select json_agg(p) from people p")), [["whole", "email,phone"]]);
+  assert.deepEqual(await cols(fn("sub", "", "json", "select json_agg(x) from (select * from people) x")), [["sub", "email,phone"]]);
+  assert.deepEqual(await cols(fn("outs", "", "table (n bigint, phone text)", "select 1::bigint, max(p.phone) from people p")), [["outs", "phone"]]);
+  assert.deepEqual(await cols(pl("rec", "jsonb", "declare r record; begin select * into r from people limit 1; return jsonb_build_object('m', r.email); end")), [["rec", "email"]]);
+  assert.deepEqual(await cols(pl("found_one", "jsonb", "declare r record; begin select * into r from people limit 1; return jsonb_build_object('ok', r.id is not null); end")), []);
+  assert.deepEqual(await cols(fn("invite", "p_token text", "setof people", "select * from people where phone = p_token")), [], "needs a secret");
+});
+
+test("a table made in the dashboard, known only from the app's types, gets the line too", async () => {
+  const r = await mapTree({
+    "supabase/migrations/20250101000000_a.sql": "create function all_leads() returns json language sql security definer as $$ select json_agg(l.email) from leads l $$;",
+    "src/app.ts": 'await supabase.from("leads").select("id, email");',
+  });
+  const e = r.entries.find((x) => x.name === "leads");
+  assert.equal(e.reach, "unknown");
+  assert.deepEqual(e.viaFunctions.map((v) => [v.function, v.columns]), [["all_leads", ["email"]]]);
 });
