@@ -1,9 +1,10 @@
-// Who can read something. Five answers, and "unknown" is the default whenever Data Map can't prove one of the others.
+// Who can read something. Six answers, and "unknown" is the default whenever Data Map can't prove one of the others.
 // There is no "closed" answer: the narrowest is "only the service role" (or, for Firebase, only your servers'
 // admin access), and it is given only when the files show it.
 export const REACH = Object.freeze({
   ANYONE: "anyone",
   SIGNED_IN: "signed-in",
+  MEMBERS: "members",
   OWNER: "owner",
   SERVICE: "service-role",
   UNKNOWN: "unknown",
@@ -12,6 +13,7 @@ export const REACH = Object.freeze({
 export const REACH_TEXT = Object.freeze({
   anyone: "anyone with the public key",
   "signed-in": "any signed-in user",
+  members: "signed-in users who pass a check",
   owner: "only the row's owner",
   "service-role": "only the service role",
   unknown: "unknown",
@@ -21,6 +23,7 @@ export const REACH_TEXT = Object.freeze({
 export const REACH_TEXT_FIREBASE = Object.freeze({
   anyone: "anyone with the app's config",
   "signed-in": "any signed-in user",
+  members: "signed-in users who pass a check",
   owner: "only the document's owner",
   "service-role": "only your servers (admin SDK)",
   unknown: "unknown",
@@ -29,7 +32,7 @@ export const REACH_TEXT_FIREBASE = Object.freeze({
 export const reachText = (level, platform) => (platform === "firebase" ? REACH_TEXT_FIREBASE : REACH_TEXT)[level] ?? "unknown";
 
 // Broadest first. Used to sort and to pick the worst answer.
-export const REACH_ORDER = ["anyone", "signed-in", "unknown", "owner", "service-role"];
+export const REACH_ORDER = ["anyone", "signed-in", "unknown", "members", "owner", "service-role"];
 export const broader = (a, b) => (REACH_ORDER.indexOf(a) <= REACH_ORDER.indexOf(b) ? a : b);
 
 // Combine the answers of several grants that each let someone in (permissive policies, OR, rule branches):
@@ -40,6 +43,7 @@ export function anyOf(levels) {
   if (ls.includes("anyone")) return "anyone";
   if (ls.includes("unknown")) return "unknown";
   if (ls.includes("signed-in")) return "signed-in";
+  if (ls.includes("members")) return "members";
   if (ls.includes("owner")) return "owner";
   return "service-role";
 }
@@ -51,6 +55,7 @@ export function allOf(levels) {
   if (!ls.length) return null;
   if (ls.includes("service-role")) return "service-role";
   if (ls.includes("owner")) return "owner";
+  if (ls.includes("members")) return "members";
   if (ls.includes("unknown")) return "unknown";
   if (ls.includes("signed-in")) return "signed-in";
   return "anyone";

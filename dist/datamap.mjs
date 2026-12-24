@@ -3519,9 +3519,9 @@ function isCallerId(node, depth = 0) {
     const op = strings(node.A_Expr.name)[0];
     if (op === "->>") {
       const l = node.A_Expr.lexpr;
-      const lit = literal(node.A_Expr.rexpr);
+      const lit2 = literal(node.A_Expr.rexpr);
       const fc = l?.FuncCall ? funcNameParts(l.FuncCall) : null;
-      return !!(fc && fc[0] === "auth" && fc[1] === "jwt" && lit?.value === "sub");
+      return !!(fc && fc[0] === "auth" && fc[1] === "jwt" && lit2?.value === "sub");
     }
   }
   return false;
@@ -3950,15 +3950,15 @@ function tableLoopShape(loopInfo) {
   const w = sel.whereClause?.A_Expr;
   if (!w || w.kind !== "AEXPR_OP" || strings(w.name)[0] !== "=") return null;
   const lf = strings(w.lexpr?.ColumnRef?.fields);
-  const lit = literal(w.rexpr);
-  if (lf[lf.length - 1] !== catalog[0] || lit?.kind !== "string") return null;
-  return { schema: lit.value, field: catalog[1], variable: loopInfo.variable };
+  const lit2 = literal(w.rexpr);
+  if (lf[lf.length - 1] !== catalog[0] || lit2?.kind !== "string") return null;
+  return { schema: lit2.value, field: catalog[1], variable: loopInfo.variable };
 }
 function resolveDynamic(dyn) {
   const e = dyn.expr;
   if (!e) return { kind: "unresolved", shape: null };
-  const lit = literal(e);
-  if (lit?.kind === "string") return { kind: "resolved", sql: [lit.value] };
+  const lit2 = literal(e);
+  if (lit2?.kind === "string") return { kind: "resolved", sql: [lit2.value] };
   const fc = isFormatCall(e);
   if (fc) {
     const args = fc.args ?? [];
@@ -4012,8 +4012,8 @@ function collectRefs(root, opts) {
     const r = model.tables.get(key) ?? model.views.get(key);
     return r ? r.columnsComplete !== false : false;
   };
-  const resolveCol = (fields, frames) => {
-    const f = fields.filter((x) => x !== null);
+  const resolveCol = (fields2, frames) => {
+    const f = fields2.filter((x) => x !== null);
     if (!f.length || f[f.length - 1] === "*") return null;
     if (f.length === 1) {
       const name2 = f[0];
@@ -5505,10 +5505,10 @@ var init_state = __esm({
         let complete = !!sel && !sel.op?.startsWith?.("SETOP_U") && (sel.op == null || sel.op === "SETOP_NONE");
         for (const rt of sel?.targetList ?? []) {
           const r = rt.ResTarget;
-          const fields = r?.val?.ColumnRef?.fields ?? [];
-          const star = fields.length && fields[fields.length - 1]?.A_Star;
+          const fields2 = r?.val?.ColumnRef?.fields ?? [];
+          const star = fields2.length && fields2[fields2.length - 1]?.A_Star;
           if (star) {
-            const qual = strings(fields.slice(0, -1));
+            const qual = strings(fields2.slice(0, -1));
             const matches = src && (!qual.length || qual[qual.length - 1] === (single.alias?.aliasname ?? single.relname));
             if (matches && src.obj?.columns) {
               for (const [cn, c] of src.obj.columns) cols.push({ name: cn, type: c.type, typeRef: c.typeRef ?? null });
@@ -5516,13 +5516,13 @@ var init_state = __esm({
             } else complete = false;
             continue;
           }
-          const f = strings(fields);
-          const name = r?.name ?? (fields.length ? f[f.length - 1] : null);
+          const f = strings(fields2);
+          const name = r?.name ?? (fields2.length ? f[f.length - 1] : null);
           if (!name) {
             cols.push({ name: null, type: null, typeRef: null });
             continue;
           }
-          const from0 = !r?.name || fields.length ? src?.obj?.columns?.get(f[f.length - 1]) ?? null : null;
+          const from0 = !r?.name || fields2.length ? src?.obj?.columns?.get(f[f.length - 1]) ?? null : null;
           cols.push({ name, type: from0?.type ?? null, typeRef: from0?.typeRef ?? null });
         }
         const colNames = strings(n.into?.colNames);
@@ -21659,6 +21659,7 @@ function anyOf(levels) {
   if (ls.includes("anyone")) return "anyone";
   if (ls.includes("unknown")) return "unknown";
   if (ls.includes("signed-in")) return "signed-in";
+  if (ls.includes("members")) return "members";
   if (ls.includes("owner")) return "owner";
   return "service-role";
 }
@@ -21667,6 +21668,7 @@ function allOf(levels) {
   if (!ls.length) return null;
   if (ls.includes("service-role")) return "service-role";
   if (ls.includes("owner")) return "owner";
+  if (ls.includes("members")) return "members";
   if (ls.includes("unknown")) return "unknown";
   if (ls.includes("signed-in")) return "signed-in";
   return "anyone";
@@ -21677,6 +21679,7 @@ var init_reach = __esm({
     REACH = Object.freeze({
       ANYONE: "anyone",
       SIGNED_IN: "signed-in",
+      MEMBERS: "members",
       OWNER: "owner",
       SERVICE: "service-role",
       UNKNOWN: "unknown"
@@ -21684,6 +21687,7 @@ var init_reach = __esm({
     REACH_TEXT = Object.freeze({
       anyone: "anyone with the public key",
       "signed-in": "any signed-in user",
+      members: "signed-in users who pass a check",
       owner: "only the row's owner",
       "service-role": "only the service role",
       unknown: "unknown"
@@ -21691,12 +21695,375 @@ var init_reach = __esm({
     REACH_TEXT_FIREBASE = Object.freeze({
       anyone: "anyone with the app's config",
       "signed-in": "any signed-in user",
+      members: "signed-in users who pass a check",
       owner: "only the document's owner",
       "service-role": "only your servers (admin SDK)",
       unknown: "unknown"
     });
     reachText = (level, platform) => (platform === "firebase" ? REACH_TEXT_FIREBASE : REACH_TEXT)[level] ?? "unknown";
-    REACH_ORDER = ["anyone", "signed-in", "unknown", "owner", "service-role"];
+    REACH_ORDER = ["anyone", "signed-in", "unknown", "members", "owner", "service-role"];
+  }
+});
+
+// src/policy.mjs
+function unwrap(node) {
+  let x = uncast(node);
+  for (let i = 0; i < 6; i++) {
+    const sel = x?.SubLink?.subLinkType === "EXPR_SUBLINK" ? x.SubLink.subselect?.SelectStmt : null;
+    if (!sel || sel.fromClause || sel.whereClause || sel.valuesLists || sel.op !== void 0 && sel.op !== "SETOP_NONE" || sel.targetList?.length !== 1) break;
+    x = uncast(sel.targetList[0].ResTarget?.val);
+  }
+  return x;
+}
+function jwtPath(node, depth = 0) {
+  const x = unwrap(node);
+  if (!x || depth > 6) return null;
+  if (x.FuncCall) {
+    const p = funcNameParts(x.FuncCall);
+    return p.length === 2 && p[0] === "auth" && p[1] === "jwt" ? [] : null;
+  }
+  const a = x.A_Expr;
+  if (a?.kind === "AEXPR_OP" && ["->", "->>"].includes(strings(a.name)[0])) {
+    const l = jwtPath(a.lexpr, depth + 1);
+    const k = lit(a.rexpr)?.value;
+    return l && typeof k === "string" ? [...l, k] : null;
+  }
+  return null;
+}
+function isCaller(node, env) {
+  if (isCallerId(node)) return true;
+  if (!env.fn) return false;
+  const x = unwrap(node);
+  if (x?.ParamRef) return env.fn.callerAt.has(x.ParamRef.number);
+  const f = fields(x);
+  if (!f) return false;
+  if (f.length === 2) return f[0] === env.fn.name && env.fn.caller.has(f[1]);
+  return f.length === 1 && env.fn.caller.has(f[0]) && !(env.shadow ?? []).some((cols) => cols == null || cols.has(f[0]));
+}
+function readFrom(list) {
+  const tables = [], conds = [];
+  const visit = (n, depth) => {
+    if (depth > 12) return false;
+    if (n.RangeVar) {
+      tables.push(rangeVarName(n.RangeVar));
+      return true;
+    }
+    const j = n.JoinExpr;
+    if (j && j.jointype === "JOIN_INNER" && !j.isNatural) {
+      if (j.quals) conds.push(j.quals);
+      return visit(j.larg, depth + 1) && visit(j.rarg, depth + 1);
+    }
+    return false;
+  };
+  return (list ?? []).every((n) => visit(n, 0)) && tables.length ? { tables, conds } : null;
+}
+function rowsFor(sel, ctx, env, depth, bare = false) {
+  if (!sel || depth > MAX_DEPTH) return null;
+  if (sel.op !== void 0 && sel.op !== "SETOP_NONE" || sel.withClause || sel.groupClause || sel.havingClause || sel.valuesLists) return null;
+  let call = false;
+  walk(sel.targetList ?? [], (t) => {
+    if (t === "FuncCall") call = true;
+    return !call;
+  }, 5e3);
+  if (call) return null;
+  const from = readFrom(sel.fromClause);
+  if (!from) return null;
+  const cols = from.tables.map((t) => {
+    const r = ctx.model?.tables.get(`${t?.schema ?? "public"}.${t?.name}`);
+    return r && !r.external && r.columnsComplete !== false ? r.columns : null;
+  });
+  const byConvention = env.fn && [...env.fn.caller].every((n) => /^(_|p_|v_|in_)/.test(n));
+  const inner2 = { ...env, inQuery: true, shadow: [...env.shadow ?? [], ...cols.map((c) => c ?? (byConvention ? /* @__PURE__ */ new Map() : null))] };
+  const all = [...from.conds, sel.whereClause].flatMap((c) => conjuncts(c));
+  const levels = all.map((c) => classify(c, { ...ctx, bucket: null, rows: true }, inner2, depth + 1));
+  const hits = levels.filter((l) => NARROW.has(l));
+  if (!hits.length) return null;
+  if (hits.includes("service-role")) return "service-role";
+  if (hits.every((l) => l === "signed-in")) return "signed-in";
+  if (userEditable(all)) return "signed-in";
+  if (bare && from.tables.length === 1 && all.length === 1 && hits[0] === "owner") {
+    if (/^(user_?)?(profiles?|users?|accounts?)$/.test(from.tables[0]?.name ?? "")) return "signed-in";
+  }
+  return "members";
+}
+function valueFor(node, ctx, env, depth, bare = false) {
+  if (depth > MAX_DEPTH) return null;
+  const x = unwrap(node);
+  const sel = x?.SubLink?.subLinkType === "EXPR_SUBLINK" ? x.SubLink.subselect?.SelectStmt : null;
+  if (sel) {
+    const l = rowsFor(sel, ctx, env, depth + 1, bare || constantOnly(sel));
+    return l && userEditable(sel.targetList) ? "signed-in" : l;
+  }
+  if (x?.FuncCall) return throughFunction(x.FuncCall, ctx, env, depth + 1, (body, e, c) => valueFor(body, c, e, depth + 2, bare));
+  const j = jwtPath(node);
+  if (j && j.length > 1 && j[0] === "app_metadata") return "members";
+  if (j && j.length > 1 && j[0] === "user_metadata") return "signed-in";
+  return null;
+}
+function userEditable(list) {
+  let hit = false;
+  walk(list ?? [], (t, n) => {
+    if (t === "ColumnRef" && strings(n.fields).at(-1) === "raw_user_meta_data") hit = true;
+    return !hit;
+  }, 5e3);
+  return hit;
+}
+function throughFunction(fc, ctx, env, depth, use) {
+  if (!ctx.model || depth > MAX_DEPTH || (ctx.stack ?? []).length > 5) return null;
+  const parts = funcNameParts(fc);
+  const [schema, name] = parts.length > 1 ? parts.slice(-2) : [null, parts[0]];
+  if (fc.agg_star || fc.over || fc.agg_filter || fc.func_variadic) return null;
+  const args = fc.args ?? [];
+  if (args.some((a) => a.NamedArgExpr)) return null;
+  const found = [...ctx.model.functions.values()].filter((f2) => f2.name === name && (schema ? f2.schema === schema : true));
+  const f = found[0];
+  if (found.length !== 1 || !ctx.trusted?.(f) || f.kind !== "function" || f.inArgs.length !== args.length || (ctx.stack ?? []).includes(f.key)) return null;
+  const caller = /* @__PURE__ */ new Set(), callerAt = /* @__PURE__ */ new Set(), params = new Set(f.args.map((a) => a.name).filter(Boolean));
+  args.forEach((a, i) => {
+    if (!isCaller(a, env)) return;
+    callerAt.add(i + 1);
+    if (f.inArgs[i].name) caller.add(f.inArgs[i].name);
+  });
+  const next = { fn: { name, caller, callerAt, params }, shadow: [] };
+  const inside = { ...ctx, stack: [...ctx.stack ?? [], f.key] };
+  let expr = null;
+  if (f.language === "sql") {
+    if (f.body?.read !== "full" || f.body.sql.length !== 1) return null;
+    const sel = f.body.sql[0].node?.SelectStmt;
+    if (!sel) return null;
+    if (sel.fromClause) {
+      const l = rowsFor(sel, inside, next, depth + 1, constantOnly(sel));
+      return l && userEditable(sel.targetList) ? "signed-in" : l;
+    }
+    if (sel.whereClause || sel.targetList?.length !== 1 || sel.op !== void 0 && sel.op !== "SETOP_NONE" || sel.valuesLists) return null;
+    expr = sel.targetList[0].ResTarget?.val;
+  } else if (f.language === "plpgsql") {
+    const m = /^\s*begin\s+return\s+([^;]+);\s*end\s*;?\s*$/i.exec(String(f.bodyText ?? "").replace(/--[^\n]*/g, " "));
+    if (!m || /^(query|next)\b/i.test(m[1])) return null;
+    const r = parseExpression(m[1]);
+    expr = r?.ok ? r.value ?? r.node ?? r.expr : null;
+  }
+  return expr ? use(expr, next, inside) : null;
+}
+function isFolderPart(node) {
+  const x = uncast(node);
+  const fc = x?.A_Indirection ? x.A_Indirection.arg?.FuncCall : x?.FuncCall;
+  if (!fc) return false;
+  const p = funcNameParts(fc);
+  return p.length === 2 && p[0] === "storage" && ["foldername", "filename"].includes(p[1]) && fc.args?.length === 1 && fields(fc.args[0])?.at(-1) === "name";
+}
+function classify(node, ctx = {}, env = {}, depth = 0) {
+  if (!node || depth > MAX_DEPTH) return "unknown";
+  const rowOnly = ctx.rows ? "anyone" : "unknown";
+  const go = (n) => classify(n, ctx, env, depth + 1);
+  const l0 = lit(node);
+  if (l0) {
+    if (l0.value === true || l0.value === "true" || l0.value === "t") return "anyone";
+    if (l0.value === false || l0.value === "false" || l0.value === "f") return "service-role";
+    return "unknown";
+  }
+  const x = unwrap(node);
+  if (x !== uncast(node)) return go(x);
+  const b = x.BoolExpr;
+  if (b) {
+    if (b.boolop === "AND_EXPR") return allOf(b.args.map(go)) ?? "unknown";
+    if (b.boolop === "OR_EXPR") return anyOf(b.args.map(go)) ?? "unknown";
+    const inner2 = uncast(b.args?.[0]);
+    return inner2?.ColumnRef && isColumn(inner2, env) ? rowOnly : "unknown";
+  }
+  if (x.ColumnRef) return isColumn(x, env) ? rowOnly : "unknown";
+  if (x.BooleanTest) return isColumn(x.BooleanTest.arg, env) ? rowOnly : "unknown";
+  if (x.NullTest) {
+    const { arg, nulltesttype } = x.NullTest;
+    if (nulltesttype === "IS_NOT_NULL" && isCaller(arg, env)) return "signed-in";
+    if (isColumn(arg, env)) return rowOnly;
+    return nulltesttype === "IS_NOT_NULL" && valueFor(arg, ctx, env, depth + 1, true) || "unknown";
+  }
+  const s2 = x.SubLink;
+  if (s2) {
+    const sel = s2.subselect?.SelectStmt;
+    if (s2.subLinkType === "EXISTS_SUBLINK") return rowsFor(sel, ctx, env, depth + 1, true) ?? "unknown";
+    if (s2.subLinkType === "ANY_SUBLINK" && (!s2.operName || strings(s2.operName)[0] === "=")) {
+      const l2 = rowsFor(sel, ctx, env, depth + 1);
+      if (l2) return l2;
+      if (sel && !sel.fromClause && !sel.whereClause && sel.targetList?.length === 1) return valueFor(sel.targetList[0].ResTarget?.val, ctx, env, depth + 1) ?? "unknown";
+    }
+    if (s2.subLinkType === "EXPR_SUBLINK") return valueFor(x, ctx, env, depth + 1) ?? "unknown";
+    return "unknown";
+  }
+  if (x.FuncCall) return throughFunction(x.FuncCall, ctx, env, depth + 1, (body, e, c) => inFunction(classify(body, { ...c, bucket: null, rows: false }, e, depth + 2))) ?? "unknown";
+  const a = x.A_Expr;
+  if (!a) return "unknown";
+  const op = strings(a.name)[0];
+  const [l, r] = [a.lexpr, a.rexpr];
+  if (op === "=" && a.kind === "AEXPR_OP") {
+    for (const [me, other] of [[l, r], [r, l]]) {
+      if (isCallerEmail(me) && isColumn(other, env)) return "members";
+      if (isCaller(me, env) && (isColumn(other, env) || isFolderPart(other))) return "owner";
+      if (isRole(me) && lit(other)) return { authenticated: "signed-in", anon: "anyone", service_role: "service-role" }[lit(other).value] ?? "unknown";
+      if (ctx.bucket != null && fields(me)?.at(-1) === "bucket_id" && typeof lit(other)?.value === "string") return lit(other).value === ctx.bucket ? "anyone" : "service-role";
+    }
+  }
+  if (a.kind === "AEXPR_IN" && op === "=" && ctx.bucket != null && fields(l)?.at(-1) === "bucket_id") {
+    const vals = (r?.List?.items ?? []).map((v) => lit(v)?.value);
+    if (vals.length && vals.every((v) => typeof v === "string")) return vals.includes(ctx.bucket) ? "anyone" : "service-role";
+  }
+  if (op === "=" && ["AEXPR_OP", "AEXPR_IN", "AEXPR_OP_ANY"].includes(a.kind)) {
+    const v = valueFor(l, ctx, env, depth + 1) ?? (a.kind === "AEXPR_IN" ? null : valueFor(r, ctx, env, depth + 1));
+    if (v) return v;
+  }
+  const fixed = (n) => {
+    const y = uncast(n);
+    if (!y || lit(n) || isColumn(n, env) || isFolderPart(n) || y.SQLValueFunction) return true;
+    if (y.FuncCall) return funcNameParts(y.FuncCall).at(-1) === "now" && !y.FuncCall.args;
+    if (y.List) return y.List.items.every(fixed);
+    if (y.A_ArrayExpr) return (y.A_ArrayExpr.elements ?? []).every(fixed);
+    return false;
+  };
+  if (["AEXPR_OP", "AEXPR_IN", "AEXPR_OP_ANY", "AEXPR_LIKE", "AEXPR_ILIKE"].includes(a.kind) && l && r && fixed(l) && fixed(r) && (isColumn(l, env) || isColumn(r, env) || isFolderPart(l) || isFolderPart(r))) return rowOnly;
+  return "unknown";
+}
+var MAX_DEPTH, NARROW, uncast, lit, fields, isCallerEmail, isParam, isColumn, conjuncts, constantOnly, isRole, inFunction;
+var init_policy = __esm({
+  "src/policy.mjs"() {
+    init_rolelock();
+    init_reach();
+    MAX_DEPTH = 40;
+    NARROW = /* @__PURE__ */ new Set(["signed-in", "members", "owner", "service-role"]);
+    uncast = (n) => {
+      let x = n;
+      for (let i = 0; i < 8 && x?.TypeCast; i++) x = x.TypeCast.arg;
+      return x;
+    };
+    lit = (n) => literal(n) ?? literal(uncast(n));
+    fields = (n) => {
+      const c = uncast(n)?.ColumnRef;
+      if (!c || (c.fields ?? []).some((f) => f.A_Star)) return null;
+      return strings(c.fields);
+    };
+    isCallerEmail = (node) => {
+      const x = unwrap(node);
+      if (x?.FuncCall) {
+        const p = funcNameParts(x.FuncCall);
+        return p.length === 2 && p[0] === "auth" && p[1] === "email";
+      }
+      const j = jwtPath(node);
+      return !!j && j.length === 1 && j[0] === "email";
+    };
+    isParam = (node, env) => {
+      const x = unwrap(node);
+      if (!env.fn) return false;
+      if (x?.ParamRef) return true;
+      const f = fields(x);
+      return !!f && env.fn.params.has(f.at(-1));
+    };
+    isColumn = (node, env) => fields(node) != null && !isParam(node, env);
+    conjuncts = (n, out = []) => {
+      if (n?.BoolExpr?.boolop === "AND_EXPR") for (const a of n.BoolExpr.args ?? []) conjuncts(a, out);
+      else if (n) out.push(n);
+      return out;
+    };
+    constantOnly = (sel) => (sel.targetList ?? []).every((t) => lit(t.ResTarget?.val));
+    isRole = (node) => {
+      const x = unwrap(node);
+      if (x?.FuncCall) {
+        const p = funcNameParts(x.FuncCall);
+        return p.length === 2 && p[0] === "auth" && p[1] === "role";
+      }
+      const j = jwtPath(node);
+      return !!j && j.length === 1 && j[0] === "role";
+    };
+    inFunction = (l) => l === "owner" ? "members" : l;
+  }
+});
+
+// src/dynamic.mjs
+function executeTemplate(text) {
+  const m = /^\s*execute\s+(format\s*\(\s*)?/i.exec(text);
+  if (!m) return null;
+  let i = m[0].length, out = "";
+  const q = text.slice(i);
+  const dollar = /^\$([a-z_]*)\$/i.exec(q);
+  if (dollar) {
+    const end = q.indexOf(dollar[0], dollar[0].length);
+    if (end < 0) return null;
+    out = q.slice(dollar[0].length, end);
+    i += end + dollar[0].length;
+  } else {
+    if (text[i] !== "'") return null;
+    for (i++; ; i++) {
+      if (i >= text.length) return null;
+      if (text[i] !== "'") {
+        out += text[i];
+        continue;
+      }
+      if (text[i + 1] === "'") {
+        out += "'";
+        i++;
+        continue;
+      }
+      break;
+    }
+    i++;
+  }
+  const after = text.slice(i);
+  return (m[1] ? /^\s*[,)]/ : /^\s*(;|using\b|$)/i).test(after) ? out : null;
+}
+function dynamicEffect(template) {
+  if (template == null || /--|\/\*/.test(template)) return void 0;
+  const parts = template.split(";").map((p) => p.trim()).filter(Boolean);
+  if (!parts.length) return void 0;
+  const found = parts.map((p) => {
+    if (HARMLESS2.some((r) => r.test(p))) return null;
+    if (GRANT.test(p)) return { grant: true };
+    for (const r of LITERAL_TABLE) {
+      const m = r.exec(p);
+      if (m && !/%s/.test(p.replace(/^grant\s+select\s*\(\s*%s\s*\)/i, ""))) return { table: m[2].toLowerCase() };
+    }
+    return void 0;
+  });
+  if (found.includes(void 0)) return void 0;
+  const rest = found.filter(Boolean);
+  if (!rest.length) return null;
+  const tables = new Set(rest.map((r) => r.table));
+  return tables.size === 1 ? rest[0] : void 0;
+}
+function doBlockMayChangeAccess(text) {
+  const t = text.replace(/--[^\n]*/g, " ").replace(/'(?:[^']|'')*'/g, "''").replace(/\b(insert\s+into|references|constraint|on)\s+[\w$."]+\s*\(/gi, " ").replace(/\bpg_(?:policies|policy)\b/gi, "policy");
+  return ACCESS_WORDS.test(t);
+}
+var NAME, ON, re, REST, HARMLESS2, GRANT, LITERAL_TABLE, ACCESS_WORDS;
+var init_dynamic = __esm({
+  "src/dynamic.mjs"() {
+    NAME = String.raw`(?:%[IsL]|"[^"]+"|[a-z_][\w$]*)(?:\.(?:%[IsL]|"[^"]+"|[a-z_][\w$]*))?`;
+    ON = String.raw`\s+on\s+(?:table\s+)?(?:only\s+)?`;
+    re = (s2) => new RegExp(`^${s2}\\s*$`, "is");
+    REST = String.raw`(?:(?!%s)[\s\S])*`;
+    HARMLESS2 = [
+      re(String.raw`drop\s+trigger\s[\s\S]*`),
+      re(String.raw`create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s${REST}`),
+      re(String.raw`alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}\s+drop\s+constraint\s+(?:if\s+exists\s+)?${NAME}(?:\s+cascade)?`),
+      re(String.raw`alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}\s+add\s+constraint\s+${NAME}\s+(?:check|unique|foreign\s+key|primary\s+key)\b${REST}`),
+      re(String.raw`alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}\s+(?:enable|force)\s+row\s+level\s+security`),
+      re(String.raw`alter\s+publication\s+${NAME}\s+(?:add|drop)\s+table\s+${NAME}`),
+      re(String.raw`(?:alter|drop)\s+(?:function|procedure|routine)\s[\s\S]*`),
+      re(String.raw`(?:grant|revoke)\s[^;]*?\son\s+(?:all\s+)?(?:function|functions|procedure|procedures|routine|routines)\s[\s\S]*`),
+      re(String.raw`(?:create\s+(?:unique\s+)?|drop\s+)index\s${REST}`),
+      re(String.raw`comment\s+on\s${REST}`),
+      re(String.raw`revoke\s[\s\S]*`),
+      re(String.raw`grant\s${REST}\sto\s+(?:service_role|postgres)(?:\s*,\s*(?:service_role|postgres))*`),
+      // A dropped permissive policy lets fewer people in; a restrictive one never counted towards an answer.
+      re(String.raw`drop\s+policy\s[\s\S]*`),
+      re(String.raw`create\s+policy\s+${NAME}${ON}${NAME}\s+as\s+restrictive\b[\s\S]*`),
+      re(String.raw`create\s+policy\s+${NAME}${ON}${NAME}\s+(?:as\s+permissive\s+)?for\s+(?:insert|update|delete)\b[\s\S]*`)
+    ];
+    GRANT = re(String.raw`grant\s+(?:all(?:\s+privileges)?|[a-z,\s]+?)${ON}${NAME}\s+to\s+(?:(?:anon|authenticated|service_role|postgres)\s*,?\s*)+`);
+    LITERAL_TABLE = [
+      /^(?:alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?)(?:public\.)?("?)([a-z_][\w$]*)\1(?=\s)(?!\.)/is,
+      new RegExp(String.raw`^(?:create|alter)\s+policy\s+${NAME}${ON}(?:public\.)?("?)([a-z_][\w$]*)\1(?=\s)`, "is"),
+      new RegExp(String.raw`^grant\s+[a-z,\s()%]+?${ON}(?:public\.)?("?)([a-z_][\w$]*)\1(?=\s)`, "is")
+    ];
+    ACCESS_WORDS = /\b(policy|policies|grant|revoke|security|rename|owner|view|rule|execute|perform|call|schema|inherit|drop\s+table|create\s+table)\b|\b(?!(?:exists|in|and|or|not|if|elsif|when|values|check|unique|key|references|using|array|any|all|count|now|format|coalesce|lower|upper|numeric|varchar|char|to_regclass|to_regtype|format_type|current_schema|bool_or|array_agg|enum|index|decimal|vector)\b)[a-z_][\w$]*(?:\.[a-z_][\w$]*)?\s*\(/i;
   }
 });
 
@@ -21709,82 +22076,19 @@ function orderSqlFiles(paths) {
   const rest = paths.filter((p) => !mig.includes(p)).sort(compareBytes);
   return [...sortMigrations(mig), ...rest];
 }
-function isAuthRole(node, depth = 0) {
-  if (!node || depth > 6) return false;
-  if (node.TypeCast) return isAuthRole(node.TypeCast.arg, depth + 1);
-  if (node.FuncCall) {
-    const p = funcNameParts(node.FuncCall);
-    return p.length === 2 && p[0] === "auth" && p[1] === "role";
-  }
-  if (node.SubLink?.subLinkType === "EXPR_SUBLINK") {
-    const sel = node.SubLink.subselect?.SelectStmt;
-    if (sel && !sel.fromClause && sel.targetList?.length === 1) return isAuthRole(sel.targetList[0].ResTarget?.val, depth + 1);
-  }
-  if (node.A_Expr?.kind === "AEXPR_OP" && strings(node.A_Expr.name)[0] === "->>") {
-    const l = node.A_Expr.lexpr?.FuncCall ? funcNameParts(node.A_Expr.lexpr.FuncCall) : null;
-    return !!(l && l[0] === "auth" && l[1] === "jwt" && literal(node.A_Expr.rexpr)?.value === "role");
-  }
-  return false;
-}
-function isFolderPart(node, depth = 0) {
-  if (!node || depth > 4) return false;
-  if (node.TypeCast) return isFolderPart(node.TypeCast.arg, depth + 1);
-  const fc = node.A_Indirection ? node.A_Indirection.arg?.FuncCall : node.FuncCall;
-  if (!fc) return false;
-  const p = funcNameParts(fc);
-  const arg = fc.args?.[0];
-  return p.length === 2 && p[0] === "storage" && (p[1] === "foldername" || p[1] === "filename") && fc.args?.length === 1 && columnName(arg) === "name";
-}
-function classifyExpr(node, ctx = {}, depth = 0) {
-  if (!node || depth > 40) return "unknown";
-  const lit = node.A_Const ? literal(node) : null;
-  if (lit && lit.kind === "bool") return lit.value ? "anyone" : "service-role";
-  if (node.TypeCast && node.TypeCast.arg?.A_Const) {
-    const l = literal(node.TypeCast.arg);
-    if (l && (l.value === true || l.value === "true" || l.value === "t")) return "anyone";
-    if (l && (l.value === false || l.value === "false" || l.value === "f")) return "service-role";
-  }
-  const b = node.BoolExpr;
-  if (b) {
-    const parts = (b.args ?? []).map((a2) => classifyExpr(a2, ctx, depth + 1));
-    if (b.boolop === "AND_EXPR") return allOf(parts) ?? "unknown";
-    if (b.boolop === "OR_EXPR") return anyOf(parts) ?? "unknown";
-    return "unknown";
-  }
-  const nt = node.NullTest;
-  if (nt && nt.nulltesttype === "IS_NOT_NULL" && isCallerId(nt.arg)) return "signed-in";
-  const a = node.A_Expr;
-  if (a && a.kind === "AEXPR_OP" && strings(a.name)[0] === "=") {
-    const [l, r] = [a.lexpr, a.rexpr];
-    const ownerSide = (x) => columnName(x) != null || isFolderPart(x);
-    if (isCallerId(l) && ownerSide(r) || isCallerId(r) && ownerSide(l)) return "owner";
-    const roleLit = isAuthRole(l) ? literal(r) ?? literal(r?.TypeCast?.arg) : isAuthRole(r) ? literal(l) ?? literal(l?.TypeCast?.arg) : null;
-    if (roleLit) return roleLit.value === "authenticated" ? "signed-in" : roleLit.value === "anon" ? "anyone" : "unknown";
-    if (ctx.bucket != null) {
-      const col = columnName(l) ?? columnName(r);
-      const val = literal(l)?.value ?? literal(r)?.value ?? literal(l?.TypeCast?.arg)?.value ?? literal(r?.TypeCast?.arg)?.value;
-      if (col === "bucket_id" && typeof val === "string") return val === ctx.bucket ? "anyone" : "service-role";
-    }
-  }
-  if (a && a.kind === "AEXPR_IN" && ctx.bucket != null && columnName(a.lexpr) === "bucket_id" && strings(a.name)[0] === "=") {
-    const vals = (a.rexpr?.List?.items ?? []).map((x) => literal(x)?.value);
-    if (vals.length && vals.every((v) => typeof v === "string")) return vals.includes(ctx.bucket) ? "anyone" : "service-role";
-  }
-  return "unknown";
-}
-function policyReach(policies, { anonSelect, authSelect, bucket = null }) {
+function policyReach(policies, { anonSelect, authSelect, bucket = null, proof = {} }) {
   const levels = [];
   const evidence = [];
   const notes = [];
   for (const p of policies) {
     if (!(p.command === "select" || p.command === "all")) continue;
     if (!p.permissive) continue;
-    if (bucket != null && p.using && mentionsBucketId(p.using) && classifyExpr(p.using, { bucket }) === "service-role") continue;
+    if (bucket != null && p.using && mentionsBucketId(p.using) && classify(p.using, { ...proof, bucket }) === "service-role") continue;
     const roles = p.roles ?? [];
     const forAnon = anonSelect && (roles.includes("public") || roles.includes("anon"));
     const forAuth = authSelect && (roles.includes("public") || roles.includes("authenticated"));
     if (!forAnon && !forAuth) continue;
-    let cls = p.using ? classifyExpr(p.using, { bucket }) : "unknown";
+    let cls = p.using ? classify(p.using, { ...proof, bucket }) : "unknown";
     if (p.where?.conditional || p.where?.via) {
       cls = "unknown";
       notes.push("conditional-policy");
@@ -21846,13 +22150,13 @@ function relationReachInner(model, rel, ctx) {
     why.push("Row Level Security is off");
   } else {
     if (rel.rls.where) evidence.push({ rls: "on", at: where(rel.rls.where) });
-    const pr = policyReach([...rel.policies.values()], { anonSelect: anon.granted, authSelect: auth.granted });
+    const pr = policyReach([...rel.policies.values()], { anonSelect: anon.granted, authSelect: auth.granted, proof: ctx.proof });
     evidence.push(...pr.evidence);
     level = pr.level ?? "service-role";
     if (pr.level == null) why.push("Row Level Security is on and no SELECT policy lets anon or authenticated in");
     else {
       why.push("Row Level Security is on; read by its SELECT policies");
-      const words2 = { anyone: "every row, for anyone", "signed-in": "every row, for any signed-in user", owner: "each user's own rows", unknown: "rows Data Map can't work out" };
+      const words2 = { anyone: "every row, for anyone", "signed-in": "every row, for any signed-in user", members: "signed-in users who pass its check", owner: "each user's own rows", unknown: "rows Data Map can't work out" };
       for (const p of pr.evidence.slice(0, 3)) why.push(`policy "${String(p.policy).slice(0, 80)}" lets in ${words2[p.reads] ?? "unknown rows"}`);
     }
     if (pr.restrictive.length && (level === "anyone" || level === "signed-in")) {
@@ -21870,13 +22174,12 @@ function relationReachInner(model, rel, ctx) {
 function uncertaintyFor(model, rel, ctx) {
   const out = [];
   const name = rel.name;
-  if (model.unknownEffects.some((u) => u.table == null || u.table === name)) out.push("a statement Data Map couldn't model may change it");
+  if (model.unknownEffects.some((u) => u.table == null && !u.grant || u.table === name || u.grant && rightsTaken(rel))) out.push("a statement Data Map couldn't model may change it");
   if (model.wouldErrors.some((w) => w.object === name || w.object === rel.key)) out.push("a statement about it would fail on `supabase db push`");
   if (ctx.unreadSql.length) out.push(`${ctx.unreadSql.length} SQL file${ctx.unreadSql.length > 1 ? "s" : ""} couldn't be read`);
-  const lower = name.toLowerCase();
-  if (ctx.unparsedTexts.some((t) => t.includes(lower))) out.push("a SQL statement that names it couldn't be parsed");
-  if (ctx.looseTexts.some((t) => t.includes(lower))) out.push("a SQL file that isn't a migration changes its access, and it may never have run");
-  if (ctx.doTexts.some((t) => t.includes(lower))) out.push("a DO block that names it may change who can read it, and it may never run");
+  if (ctx.unparsedTexts.some((t) => namesIt(t, name))) out.push("a SQL statement that names it couldn't be parsed");
+  if (ctx.looseTexts.some((t) => namesIt(t, name))) out.push("a SQL file that isn't a migration changes its access, and it may never have run");
+  if (ctx.doTexts.some((t) => namesIt(t, name))) out.push("a DO block that names it may change who can read it, and it may never run");
   return out;
 }
 function bucketsFrom(parsedFiles) {
@@ -21927,18 +22230,20 @@ function bucketsFrom(parsedFiles) {
   return [...buckets.values()];
 }
 function scopeUnknownEffect(u, texts) {
+  if (NOT_ABOUT_READING.has(u.code)) return null;
   if (u.table != null) return u;
   const text = texts.get(u.file);
   if (typeof text !== "string" || !Number.isInteger(u.line)) return u;
-  const line = text.split(/\r?\n/)[u.line - 1];
-  if (typeof line !== "string") return u;
+  const lines = text.split(/\r?\n/);
+  if (typeof lines[u.line - 1] !== "string") return u;
   if (u.code === "dynamic-sql") {
-    if (DYN_FUNCTION.test(line) && !/\b(table|tables|schema|sequence|bucket|policy)\b/i.test(line.replace(/\bon\s+(all\s+)?(function|functions|procedure|procedures|routine|routines)\b/i, ""))) return null;
-    const m = DYN_ONE_TABLE.exec(line);
-    if (m && !/%[sIL]/.test(m[4]) && !/^(all|function|functions|schema|sequence|sequences)$/i.test(m[5])) return { ...u, table: m[5].toLowerCase() };
-    return u;
+    const from = lines.slice(u.line - 1, u.line + 60).join("\n");
+    const at = lines[u.line - 1].search(/\bexecute\s+(?!function\b|procedure\b)/i);
+    if (at < 0 || (lines[u.line - 1].replace(/'(?:[^']|'')*'/g, "").match(/\bexecute\b/gi) ?? []).length > 1) return u;
+    const e = dynamicEffect(executeTemplate(from.slice(at)));
+    return e === void 0 ? u : e && { ...u, ...e };
   }
-  if (u.code === "nested-definition-in-do-block" && NESTED_FUNCTION.test(line)) return null;
+  if (u.code === "nested-definition-in-do-block" && NESTED_FUNCTION.test(lines[u.line - 1])) return null;
   return u;
 }
 function tempOnlyTables(parsedFiles) {
@@ -21962,10 +22267,16 @@ function supabaseFromCode(parsedFiles, { unreadSql = [], texts = /* @__PURE__ */
     const t = texts.get(p.path);
     if (typeof t === "string") unparsedTexts.push(t.toLowerCase());
   }
-  const doTexts = parsedFiles.flatMap((p) => p.statements.filter((st) => st.kind === "DoStmt").map((st) => st.text.toLowerCase()));
+  const doTexts = parsedFiles.flatMap((p) => p.statements.filter((st) => st.kind === "DoStmt" && doBlockMayChangeAccess(st.text)).map((st) => st.text.toLowerCase()));
   const ACCESS = /* @__PURE__ */ new Set(["AlterTableStmt", "CreatePolicyStmt", "AlterPolicyStmt", "DropStmt", "GrantStmt", "RenameStmt", "ViewStmt", "AlterOwnerStmt", "DoStmt", "CreateFunctionStmt"]);
   const looseTexts = parsedFiles.filter((p) => !isAppliedPath(p.path)).flatMap((p) => p.statements.filter((st) => ACCESS.has(st.kind)).map((st) => st.text.toLowerCase()));
   const ctx = { unreadSql, unparsedTexts, doTexts, looseTexts };
+  const blind = unreadSql.length > 0 || model.unknownEffects.some((u) => u.table == null && !u.grant);
+  const named = (texts2, f) => texts2.some((t) => namesIt(t, f.name));
+  ctx.proof = {
+    model,
+    trusted: (f) => !blind && !!f.where?.file && isAppliedPath(f.where.file) && !f.where.conditional && !f.where.via && !named(unparsedTexts, f) && !named(doTexts, f) && !named(looseTexts, f)
+  };
   const tempOnly = tempOnlyTables(parsedFiles);
   const leftOut = { temp: tempOnly.size, test: 0 };
   const relations = [];
@@ -21995,7 +22306,7 @@ function supabaseFromCode(parsedFiles, { unreadSql = [], texts = /* @__PURE__ */
     }
     const why = [];
     let level;
-    const pr = objects ? policyReach([...objects.policies.values()], { anonSelect: true, authSelect: true, bucket: b.id }) : { level: null, evidence: [] };
+    const pr = objects ? policyReach([...objects.policies.values()], { anonSelect: true, authSelect: true, bucket: b.id, proof: ctx.proof }) : { level: null, evidence: [] };
     if (b.public === true) {
       level = "anyone";
       why.push("the bucket is public: anyone with a file's address can download it");
@@ -22007,7 +22318,7 @@ function supabaseFromCode(parsedFiles, { unreadSql = [], texts = /* @__PURE__ */
       why.push(pr.level == null ? "the bucket is private and no SELECT policy on storage.objects lets anon or authenticated read it" : "the bucket is private; read by the SELECT policies on storage.objects");
     }
     const unc = [];
-    if (model.unknownEffects.some((u) => u.table == null || u.table === "objects")) unc.push("a statement Data Map couldn't model may change the storage policies");
+    if (model.unknownEffects.some((u) => u.table == null && !u.grant || u.table === "objects")) unc.push("a statement Data Map couldn't model may change the storage policies");
     if (unreadSql.length) unc.push(`${unreadSql.length} SQL file${unreadSql.length > 1 ? "s" : ""} couldn't be read`);
     if (unc.length && level !== "anyone") {
       level = "unknown";
@@ -22022,11 +22333,14 @@ function supabaseFromCode(parsedFiles, { unreadSql = [], texts = /* @__PURE__ */
   if (fullModel.unknownEffects.length) notes.push({ code: "sql-unmodelled", count: fullModel.unknownEffects.length, setAside: fullModel.unknownEffects.length - model.unknownEffects.length, where: fullModel.unknownEffects.slice(0, 20).map((u) => ({ file: u.file, line: u.line, code: u.code })) });
   return { relations, buckets, notes, hasStorageObjects: !!objects };
 }
-var where, columnName, mentionsBucketId, DYN_FUNCTION, DYN_ONE_TABLE, NESTED_FUNCTION, SQL_TEST_PATH;
+var where, columnName, mentionsBucketId, namesIt, rightsTaken, NESTED_FUNCTION, NOT_ABOUT_READING, SQL_TEST_PATH;
 var init_supabase = __esm({
   "src/supabase.mjs"() {
     init_rolelock();
     init_reach();
+    init_policy();
+    init_dynamic();
+    init_policy();
     where = (p) => p && p.file ? { file: p.file, line: p.line || null } : null;
     columnName = (n) => {
       const c = n?.TypeCast ? n.TypeCast.arg : n;
@@ -22041,9 +22355,16 @@ var init_supabase = __esm({
       }, 2e4);
       return found;
     };
-    DYN_FUNCTION = /\bexecute\s+(format\s*\(\s*)?'\s*(grant|revoke)\b[^']*\bon\s+(all\s+)?(function|functions|procedure|procedures|routine|routines)\b[^']*'/i;
-    DYN_ONE_TABLE = /\bexecute\s+(format\s*\(\s*)?'\s*(grant|revoke)\b[^']*?\bon\s+(table\s+)?((?:[a-z_][a-z0-9_]*\.)?([a-z_][a-z0-9_]*))\s+(to|from)\b[^']*'/i;
+    namesIt = (text, name) => {
+      const n = name.toLowerCase();
+      for (let i = text.indexOf(n); i >= 0; i = text.indexOf(n, i + 1)) {
+        if (!/[a-z0-9_$]/.test(text[i - 1] ?? " ") && !/[a-z0-9_$]/.test(text[i + n.length] ?? " ")) return true;
+      }
+      return false;
+    };
+    rightsTaken = (rel) => !canSelect(rel, "anon").granted || !canSelect(rel, "authenticated").granted;
     NESTED_FUNCTION = /^\s*create\s+(or\s+replace\s+)?function\b/i;
+    NOT_ABOUT_READING = /* @__PURE__ */ new Set(["alter-unknown-function", "trigger-on-unknown-relation"]);
     SQL_TEST_PATH = /(^|\/)(tests?|__tests__|__mocks__|spec|specs|e2e|fixtures?|testdata)\//i;
   }
 });
@@ -22521,9 +22842,9 @@ function readAppCode(files) {
         }
       }
       if (n.type === "TSPropertySignature" && !n.computed && ["Tables", "Views"].includes(n.key?.name ?? strVal(n.key))) {
-        const lit = n.typeAnnotation?.typeAnnotation;
-        if (lit?.type !== "TSTypeLiteral") return;
-        for (const m of lit.members) {
+        const lit2 = n.typeAnnotation?.typeAnnotation;
+        if (lit2?.type !== "TSTypeLiteral") return;
+        for (const m of lit2.members) {
           if (m.type !== "TSPropertySignature") continue;
           const tname = m.key?.name ?? strVal(m.key);
           const body = m.typeAnnotation?.typeAnnotation;

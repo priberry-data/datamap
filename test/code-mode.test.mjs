@@ -66,7 +66,7 @@ test("hostile SQL: quoted identifiers keep their exact names", async () => {
 test("hostile SQL: Row Level Security switched on in a DO block is unknown, never closed", async () => {
   const r = await mapDir(path.join(FIXTURES, "hostile"));
   assert.equal(find(r, "passports").reach, "unknown");
-  assert.equal(find(r, "payroll").reach, "unknown");
+  assert.equal(find(r, "payroll").reach, "members", "a check on another table: never closed, and never the owner's rows");
 });
 
 // --- unknown reachability is never shown as closed -------------------------------------------------------------
@@ -79,7 +79,7 @@ test("unknown is never shown as closed: no word for closed exists, and unknown r
 test("unknown is never shown as closed: a policy Data Map can't read", async () => {
   const r = await mapTree({
     "supabase/migrations/1_a.sql": `create table t (id uuid, email text); alter table t enable row level security;
-      create policy p on t for select using (exists (select 1 from t x where x.id = auth.uid()));`,
+      create policy p on t for select using (some_function_the_files_never_define(id));`,
   });
   assert.equal(find(r, "t").reach, "unknown");
 });
