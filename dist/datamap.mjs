@@ -57,7 +57,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 var VERSION;
 var init_version = __esm({
   "src/version.mjs"() {
-    VERSION = "0.1.0";
+    VERSION = "0.2.0";
   }
 });
 
@@ -2639,7 +2639,7 @@ var require_libpg_query = __commonJS({
             return 0n;
           }
         }
-        async function run() {
+        async function run2() {
           preRun();
           if (runDependencies) {
             await resolveRunDependencies();
@@ -2657,7 +2657,7 @@ var require_libpg_query = __commonJS({
         }
         var wasmExports;
         wasmExports = await createWasm();
-        await run();
+        await run2();
         ;
         return Module;
       };
@@ -2715,7 +2715,7 @@ var require_wasm = __commonJS({
     function hasSqlDetails(error) {
       return error instanceof SqlError && error.sqlDetails !== void 0;
     }
-    function formatSqlError(error, query, options = {}) {
+    function formatSqlError(error, query2, options = {}) {
       const { showPosition = true, showQuery = true, color = false, maxQueryLength } = options;
       const lines = [];
       const red = color ? "\x1B[31m" : "";
@@ -2738,21 +2738,21 @@ var require_wasm = __commonJS({
           lines.push(`Source: ${details.join(", ")}`);
         }
         if (showQuery && showPosition && cursorPosition !== void 0 && cursorPosition >= 0) {
-          let displayQuery = query;
+          let displayQuery = query2;
           let adjustedPosition = cursorPosition;
-          if (maxQueryLength && query.length > maxQueryLength) {
+          if (maxQueryLength && query2.length > maxQueryLength) {
             const start = Math.max(0, cursorPosition - Math.floor(maxQueryLength / 2));
-            const end = Math.min(query.length, start + maxQueryLength);
-            displayQuery = (start > 0 ? "..." : "") + query.substring(start, end) + (end < query.length ? "..." : "");
+            const end = Math.min(query2.length, start + maxQueryLength);
+            displayQuery = (start > 0 ? "..." : "") + query2.substring(start, end) + (end < query2.length ? "..." : "");
             adjustedPosition = cursorPosition - start + (start > 0 ? 3 : 0);
           }
           lines.push(displayQuery);
           lines.push(" ".repeat(adjustedPosition) + `${yellow}^${reset}`);
         }
       } else if (showQuery) {
-        let displayQuery = query;
-        if (maxQueryLength && query.length > maxQueryLength) {
-          displayQuery = query.substring(0, maxQueryLength) + "...";
+        let displayQuery = query2;
+        if (maxQueryLength && query2.length > maxQueryLength) {
+          displayQuery = query2.substring(0, maxQueryLength) + "...";
         }
         lines.push(`Query: ${displayQuery}`);
       }
@@ -2863,14 +2863,14 @@ var require_wasm = __commonJS({
       }
       return wasmModule.UTF8ToString(ptr);
     }
-    exports.parse = awaitInit(async (query) => {
-      if (query === null || query === void 0) {
+    exports.parse = awaitInit(async (query2) => {
+      if (query2 === null || query2 === void 0) {
         throw new Error("Query cannot be null or undefined");
       }
-      if (query === "") {
+      if (query2 === "") {
         throw new Error("Query cannot be empty");
       }
-      const queryPtr = stringToPtr(query);
+      const queryPtr = stringToPtr(query2);
       const failuresBefore = failures;
       let resultPtr = 0;
       try {
@@ -2913,8 +2913,8 @@ var require_wasm = __commonJS({
         }
       }
     });
-    exports.parsePlPgSQL = awaitInit(async (query) => {
-      const queryPtr = stringToPtr(query);
+    exports.parsePlPgSQL = awaitInit(async (query2) => {
+      const queryPtr = stringToPtr(query2);
       const failuresBefore = failures;
       let resultPtr = 0;
       try {
@@ -2933,8 +2933,8 @@ var require_wasm = __commonJS({
         }
       }
     });
-    exports.fingerprint = awaitInit(async (query) => {
-      const queryPtr = stringToPtr(query);
+    exports.fingerprint = awaitInit(async (query2) => {
+      const queryPtr = stringToPtr(query2);
       const failuresBefore = failures;
       let resultPtr = 0;
       try {
@@ -2953,8 +2953,8 @@ var require_wasm = __commonJS({
         }
       }
     });
-    exports.normalize = awaitInit(async (query) => {
-      const queryPtr = stringToPtr(query);
+    exports.normalize = awaitInit(async (query2) => {
+      const queryPtr = stringToPtr(query2);
       const failuresBefore = failures;
       let resultPtr = 0;
       try {
@@ -2973,17 +2973,17 @@ var require_wasm = __commonJS({
         }
       }
     });
-    function parseSync2(query) {
+    function parseSync2(query2) {
       if (!wasmModule) {
         throw new Error("WASM module not initialized. Call loadModule() first.");
       }
-      if (query === null || query === void 0) {
+      if (query2 === null || query2 === void 0) {
         throw new Error("Query cannot be null or undefined");
       }
-      if (query === "") {
+      if (query2 === "") {
         throw new Error("Query cannot be empty");
       }
-      const queryPtr = stringToPtr(query);
+      const queryPtr = stringToPtr(query2);
       const failuresBefore = failures;
       let resultPtr = 0;
       try {
@@ -3026,11 +3026,11 @@ var require_wasm = __commonJS({
         }
       }
     }
-    function parsePlPgSQLSync2(query) {
+    function parsePlPgSQLSync2(query2) {
       if (!wasmModule) {
         throw new Error("WASM module not initialized. Call loadModule() first.");
       }
-      const queryPtr = stringToPtr(query);
+      const queryPtr = stringToPtr(query2);
       const failuresBefore = failures;
       let resultPtr = 0;
       try {
@@ -3049,11 +3049,11 @@ var require_wasm = __commonJS({
         }
       }
     }
-    function fingerprintSync(query) {
+    function fingerprintSync(query2) {
       if (!wasmModule) {
         throw new Error("WASM module not initialized. Call loadModule() first.");
       }
-      const queryPtr = stringToPtr(query);
+      const queryPtr = stringToPtr(query2);
       const failuresBefore = failures;
       let resultPtr = 0;
       try {
@@ -3072,11 +3072,11 @@ var require_wasm = __commonJS({
         }
       }
     }
-    function normalizeSync(query) {
+    function normalizeSync(query2) {
       if (!wasmModule) {
         throw new Error("WASM module not initialized. Call loadModule() first.");
       }
-      const queryPtr = stringToPtr(query);
+      const queryPtr = stringToPtr(query2);
       const failuresBefore = failures;
       let resultPtr = 0;
       try {
@@ -3095,8 +3095,8 @@ var require_wasm = __commonJS({
         }
       }
     }
-    exports.scan = awaitInit(async (query) => {
-      const queryPtr = stringToPtr(query);
+    exports.scan = awaitInit(async (query2) => {
+      const queryPtr = stringToPtr(query2);
       const failuresBefore = failures;
       let resultPtr = 0;
       try {
@@ -3115,11 +3115,11 @@ var require_wasm = __commonJS({
         }
       }
     });
-    function scanSync2(query) {
+    function scanSync2(query2) {
       if (!wasmModule) {
         throw new Error("WASM module not initialized. Call loadModule() first.");
       }
-      const queryPtr = stringToPtr(query);
+      const queryPtr = stringToPtr(query2);
       const failuresBefore = failures;
       let resultPtr = 0;
       try {
@@ -3143,17 +3143,17 @@ var require_wasm = __commonJS({
 
 // src/rolelock-src/core/util.mjs
 import { createHash } from "node:crypto";
-function normalizeText(text) {
-  let t = String(text ?? "");
+function normalizeText(text2) {
+  let t = String(text2 ?? "");
   if (t.charCodeAt(0) === 65279) t = t.slice(1);
   if (t.indexOf("\r") !== -1) t = t.replace(/\r\n?/g, "\n");
   return t;
 }
-function findBidi(text) {
+function findBidi(text2) {
   let line = 1;
   let inFlag = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
+  for (let i = 0; i < text2.length; i++) {
+    const c = text2.charCodeAt(i);
     if (c === 10) {
       line++;
       inFlag = false;
@@ -3165,7 +3165,7 @@ function findBidi(text) {
     }
     if (BIDI.has(c) || INVISIBLE.has(c)) return line;
     if (c >= 55296 && c <= 56319) {
-      const cp = text.codePointAt(i);
+      const cp = text2.codePointAt(i);
       i++;
       if (cp === BLACK_FLAG) inFlag = true;
       else if (isTag(cp)) {
@@ -3207,9 +3207,9 @@ var init_util = __esm({
     CONFUSABLE = /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}\p{Script=Cherokee}]/u;
     LATIN = /[A-Za-z\p{Script=Latin}]/u;
     ByteText = class {
-      constructor(text) {
-        this.text = text;
-        this.buf = Buffer.from(text, "utf8");
+      constructor(text2) {
+        this.text = text2;
+        this.buf = Buffer.from(text2, "utf8");
         const starts = [0];
         for (let i = 0; i < this.buf.length; i++) if (this.buf[i] === 10) starts.push(i + 1);
         this.lineStarts = starts;
@@ -3330,20 +3330,20 @@ function tryScan(sql) {
     return { ok: false, code: e instanceof RangeError ? "parser-crash" : "scan-failed", cursor: 0 };
   }
 }
-function parseExpression(text) {
-  const r = tryParse(`SELECT ${text}`);
+function parseExpression(text2) {
+  const r = tryParse(`SELECT ${text2}`);
   if (!r.ok) return { ok: false, code: r.code };
   const sel = r.value.stmts?.[0]?.stmt?.SelectStmt;
   const val = sel?.targetList?.[0]?.ResTarget?.val;
   if (!val || r.value.stmts.length !== 1 || sel.targetList.length !== 1) return { ok: false, code: "not-an-expression" };
   return { ok: true, value: val };
 }
-function preParseCheck(text, limits = SQL_LIMITS) {
-  const bytes = Buffer.byteLength(text, "utf8");
+function preParseCheck(text2, limits = SQL_LIMITS) {
+  const bytes = Buffer.byteLength(text2, "utf8");
   if (bytes > limits.maxBytes) return { code: "too-large", line: 1 };
   let depth = 0, tokens = 0, inWord = false, line = 1;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
+  for (let i = 0; i < text2.length; i++) {
+    const c = text2.charCodeAt(i);
     if (c === 10) line++;
     if (c === 40 || c === 91 || c === 123) {
       if (++depth > limits.maxDepth) return { code: "too-deep", line };
@@ -3375,16 +3375,16 @@ function pushStatements(out, stmts, base, chunkEnd) {
     });
   }
 }
-function parseSqlFile(path4, text, limits = SQL_LIMITS) {
-  const bt = new ByteText(text);
+function parseSqlFile(path4, text2, limits = SQL_LIMITS) {
+  const bt = new ByteText(text2);
   const out = { path: path4, bt, statements: [], unparsed: [], meta: [], recovered: false };
-  if (typeof text === "string" && text.replace(/^\uFEFF/, "") === "") return out;
-  const pre = preParseCheck(text, limits);
+  if (typeof text2 === "string" && text2.replace(/^\uFEFF/, "") === "") return out;
+  const pre = preParseCheck(text2, limits);
   if (pre) {
     out.unparsed.push({ path: path4, line: pre.line, col: 1, code: pre.code, whole: true });
     return out;
   }
-  const whole = tryParse(text);
+  const whole = tryParse(text2);
   if (whole.ok) {
     pushStatements(out, whole.value.stmts, 0, bt.length);
     return out;
@@ -3394,7 +3394,7 @@ function parseSqlFile(path4, text, limits = SQL_LIMITS) {
     return out;
   }
   out.recovered = true;
-  const scanned = tryScan(text);
+  const scanned = tryScan(text2);
   if (!scanned.ok) {
     out.unparsed.push({ path: path4, line: 1, col: 1, code: scanned.code, whole: true });
     return out;
@@ -3575,21 +3575,21 @@ var init_ast = __esm({
 });
 
 // src/rolelock-src/core/sql/plpgsql.mjs
-function parseStatementText(query) {
-  const r = tryParse(query);
+function parseStatementText(query2) {
+  const r = tryParse(query2);
   if (!r.ok) return { ok: false, code: r.code };
   const stmts = (r.value.stmts ?? []).map((s2) => s2.stmt);
   return { ok: true, value: stmts };
 }
-function splitAssign(query) {
-  const t = tryScan(query);
+function splitAssign(query2) {
+  const t = tryScan(query2);
   if (!t.ok) return null;
   let depth = 0;
   for (const tok of t.value) {
     if (tok.text === "(" || tok.text === "[") depth++;
     else if (tok.text === ")" || tok.text === "]") depth--;
     else if (depth === 0 && (tok.text === ":=" || tok.text === "=")) {
-      const buf = Buffer.from(query, "utf8");
+      const buf = Buffer.from(query2, "utf8");
       return { lhs: buf.subarray(0, tok.start).toString("utf8").trim(), rhs: buf.subarray(tok.end).toString("utf8").trim() };
     }
   }
@@ -3818,15 +3818,15 @@ function summariseFunction(fn) {
         const q = exprText(s2.expr);
         const target = datumTarget(datums, s2.varno);
         const parts = q != null ? splitAssign(q) : null;
-        let value = null;
+        let value2 = null;
         if (parts) {
           const r = parseExpression(parts.rhs);
           if (r.ok) {
-            value = r.value;
-            S.exprs.push({ node: value, lineno });
+            value2 = r.value;
+            S.exprs.push({ node: value2, lineno });
           } else S.unparsed.push({ lineno, code: r.code });
         } else S.unparsed.push({ lineno, code: "assign-unreadable" });
-        S.assigns.push({ lineno, target, value, conditions: conds() });
+        S.assigns.push({ lineno, target, value: value2, conditions: conds() });
         return;
       }
       case "PLpgSQL_stmt_raise": {
@@ -5125,13 +5125,13 @@ function readBody(model, ctx, n, f, asDef) {
     return body;
   }
   if (f.language === "plpgsql") {
-    const text = ctx.stmt?.text ?? ctx.functionText;
-    if (!text) {
+    const text2 = ctx.stmt?.text ?? ctx.functionText;
+    if (!text2) {
       body.read = "none";
       body.unparsed.push({ line: baseLine, code: "body-text-missing" });
       return body;
     }
-    const s2 = summarisePlpgsql(text);
+    const s2 = summarisePlpgsql(text2);
     const sum = s2.ok ? s2.funcs.find(Boolean) : null;
     if (!sum) {
       body.read = "none";
@@ -5148,8 +5148,8 @@ function readBody(model, ctx, n, f, asDef) {
   body.unparsed.push({ line: baseLine, code: "language-not-read" });
   return body;
 }
-function countNewlines(text, byteOffset) {
-  const b = Buffer.from(text, "utf8").subarray(0, byteOffset);
+function countNewlines(text2, byteOffset) {
+  const b = Buffer.from(text2, "utf8").subarray(0, byteOffset);
   let n = 0;
   for (const c of b) if (c === 10) n++;
   return n;
@@ -6051,11 +6051,11 @@ var init_state = __esm({
       DoStmt(model, n, ctx) {
         const lang = (n.args ?? []).map((a) => a.DefElem).find((d) => d?.defname === "language")?.arg?.String?.sval ?? "plpgsql";
         if (lang !== "plpgsql") return unknownEffect(model, ctx, "do-block-other-language", { kind: "DoStmt" });
-        const text = ctx.stmt?.text ?? ctx.doText;
-        if (!text) return unknownEffect(model, ctx, "do-block-unreadable", { kind: "DoStmt" });
+        const text2 = ctx.stmt?.text ?? ctx.doText;
+        if (!text2) return unknownEffect(model, ctx, "do-block-unreadable", { kind: "DoStmt" });
         const asDef = (n.args ?? []).map((a) => a.DefElem).find((d) => d?.defname === "as");
         const baseLine = bodyBaseLine(ctx, asDef?.location);
-        const s2 = summarisePlpgsql(text);
+        const s2 = summarisePlpgsql(text2);
         if (!s2.ok || !s2.funcs[0]) return unknownEffect(model, ctx, "do-block-unreadable", { kind: "DoStmt" });
         applyBlockSummary(model, s2.funcs[0], ctx, baseLine);
       },
@@ -6072,9 +6072,9 @@ var init_state = __esm({
       },
       SelectStmt(model, n, ctx) {
         if (n.intoClause) {
-          const { intoClause, ...query } = n;
-          migrationCalls(model, query, ctx, "SelectStmt");
-          return HANDLERS.CreateTableAsStmt(model, { into: intoClause, query: { SelectStmt: query }, objtype: "OBJECT_TABLE" }, ctx);
+          const { intoClause, ...query2 } = n;
+          migrationCalls(model, query2, ctx, "SelectStmt");
+          return HANDLERS.CreateTableAsStmt(model, { into: intoClause, query: { SelectStmt: query2 }, objtype: "OBJECT_TABLE" }, ctx);
         }
         migrationCalls(model, n, ctx, "SelectStmt");
       },
@@ -6131,11 +6131,11 @@ function createPositionWithColumnOffset(position, columnOffset) {
   } = position;
   return new Position(line, column + columnOffset, index + columnOffset);
 }
-function defineHidden(obj, key, value) {
+function defineHidden(obj, key, value2) {
   Object.defineProperty(obj, key, {
     enumerable: false,
     configurable: true,
-    value
+    value: value2
   });
 }
 function toParseErrorConstructor({
@@ -6174,9 +6174,9 @@ function toParseErrorConstructor({
         this.message = message;
         return message;
       },
-      set(value) {
+      set(value2) {
         Object.defineProperty(this, "message", {
-          value,
+          value: value2,
           writable: true
         });
       }
@@ -6853,8 +6853,8 @@ function assert(x) {
     throw new Error("Assert fail");
   }
 }
-function keywordTypeFromName(value) {
-  switch (value) {
+function keywordTypeFromName(value2) {
+  switch (value2) {
     case "any":
       return "TSAnyKeyword";
     case "boolean":
@@ -6965,9 +6965,9 @@ function isValidAmbientConstInitializer(expression, estree2) {
   if (estree2) {
     if (type === "Literal") {
       const {
-        value
+        value: value2
       } = expression;
-      if (typeof value === "string" || typeof value === "boolean") {
+      if (typeof value2 === "string" || typeof value2 === "boolean") {
         return true;
       }
     }
@@ -7518,31 +7518,31 @@ var init_lib = __esm({
         };
         return node;
       }
-      parseBigIntLiteral(value) {
+      parseBigIntLiteral(value2) {
         let bigInt;
         try {
-          bigInt = BigInt(value);
+          bigInt = BigInt(value2);
         } catch {
           bigInt = null;
         }
         const node = this.estreeParseLiteral(bigInt);
-        node.bigint = node.value !== null ? String(node.value) : value;
+        node.bigint = node.value !== null ? String(node.value) : value2;
         return node;
       }
-      estreeParseLiteral(value) {
-        return this.parseLiteral(value, "Literal");
+      estreeParseLiteral(value2) {
+        return this.parseLiteral(value2, "Literal");
       }
-      parseStringLiteral(value) {
-        return this.estreeParseLiteral(value);
+      parseStringLiteral(value2) {
+        return this.estreeParseLiteral(value2);
       }
-      parseNumericLiteral(value) {
-        return this.estreeParseLiteral(value);
+      parseNumericLiteral(value2) {
+        return this.estreeParseLiteral(value2);
       }
       parseNullLiteral() {
         return this.estreeParseLiteral(null);
       }
-      parseBooleanLiteral(value) {
-        return this.estreeParseLiteral(value);
+      parseBooleanLiteral(value2) {
+        return this.estreeParseLiteral(value2);
       }
       estreeParseChainExpression(node, endNode) {
         const chain = this.startNodeAtNode(node);
@@ -7570,7 +7570,7 @@ var init_lib = __esm({
           loc,
           range,
           raw,
-          value
+          value: value2
         } = node;
         const cloned = Object.create(node.constructor.prototype);
         cloned.type = "Literal";
@@ -7579,7 +7579,7 @@ var init_lib = __esm({
         cloned.loc = loc;
         cloned.range = range;
         cloned.raw = raw;
-        cloned.value = value;
+        cloned.value = value2;
         return cloned;
       }
       initFunction(node, isAsync) {
@@ -7621,8 +7621,8 @@ var init_lib = __esm({
       getPrivateNameSV(node) {
         return node.name;
       }
-      parseLiteral(value, type) {
-        const node = super.parseLiteral(value, type);
+      parseLiteral(value2, type) {
+        const node = super.parseLiteral(value2, type);
         node.raw = node.extra.raw;
         delete node.extra;
         return node;
@@ -7724,12 +7724,12 @@ var init_lib = __esm({
         if (node != null && this.isObjectProperty(node)) {
           const {
             key,
-            value
+            value: value2
           } = node;
           if (this.isPrivateName(key)) {
             this.classScope.usePrivateName(this.getPrivateNameSV(key), key.start);
           }
-          this.toAssignable(value, isLHS);
+          this.toAssignable(value2, isLHS);
         } else {
           super.toAssignable(node, isLHS);
         }
@@ -9296,15 +9296,15 @@ var init_lib = __esm({
       }
       flowCheckGetterSetterParams(property) {
         const paramCount = property.kind === "get" ? 0 : 1;
-        const value = property.value;
-        const length = value.params.length + (value.rest ? 1 : 0);
-        if (value.this) {
-          this.raise(property.kind === "get" ? FlowErrors.GetterMayNotHaveThisParam : FlowErrors.SetterMayNotHaveThisParam, value.this);
+        const value2 = property.value;
+        const length = value2.params.length + (value2.rest ? 1 : 0);
+        if (value2.this) {
+          this.raise(property.kind === "get" ? FlowErrors.GetterMayNotHaveThisParam : FlowErrors.SetterMayNotHaveThisParam, value2.this);
         }
         if (length !== paramCount) {
           this.raise(property.kind === "get" ? Errors.BadGetterArity : Errors.BadSetterArity, property);
         }
-        if (property.kind === "set" && value.rest) {
+        if (property.kind === "set" && value2.rest) {
           this.raise(Errors.BadSetterRestParameter, property);
         }
       }
@@ -10729,16 +10729,16 @@ var init_lib = __esm({
           });
         }
         const {
-          value
+          value: value2
         } = this.state;
         this.next();
-        if (value !== "boolean" && value !== "number" && value !== "string" && value !== "symbol") {
+        if (value2 !== "boolean" && value2 !== "number" && value2 !== "string" && value2 !== "symbol") {
           this.raise(FlowErrors.EnumInvalidExplicitType, this.state.startLoc, {
             enumName,
-            invalidEnumType: value
+            invalidEnumType: value2
           });
         }
-        return value;
+        return value2;
       }
       flowEnumBody(node, id) {
         const enumName = id.name;
@@ -12216,10 +12216,10 @@ var init_lib = __esm({
         }
         if (this.isLookahead) return;
         const end = this.state.pos;
-        const value = this.input.slice(start + startSkip, end);
+        const value2 = this.input.slice(start + startSkip, end);
         const comment = {
           type: "CommentLine",
-          value,
+          value: value2,
           start: this.sourceToOffsetPos(start),
           end: this.sourceToOffsetPos(end),
           loc: new SourceLocation(startLoc, this.state.curPosition())
@@ -12399,8 +12399,8 @@ var init_lib = __esm({
         while (!isNewLine(ch) && ++this.state.pos < this.length) {
           ch = this.input.charCodeAt(this.state.pos);
         }
-        const value = this.input.slice(start + 2, this.state.pos);
-        this.finishToken(24, value);
+        const value2 = this.input.slice(start + 2, this.state.pos);
+        this.finishToken(24, value2);
         return true;
       }
       readToken_mult_modulo(code2) {
@@ -13293,7 +13293,7 @@ var init_lib = __esm({
       }
     };
     UtilParser = class extends Tokenizer {
-      addExtra(node, key, value, enumerable = true) {
+      addExtra(node, key, value2, enumerable = true) {
         if (!node) return;
         let {
           extra
@@ -13303,11 +13303,11 @@ var init_lib = __esm({
           node.extra = extra;
         }
         if (enumerable) {
-          extra[key] = value;
+          extra[key] = value2;
         } else {
           Object.defineProperty(extra, key, {
             enumerable,
-            value
+            value: value2
           });
         }
       }
@@ -13750,12 +13750,12 @@ var init_lib = __esm({
           case "ObjectProperty": {
             const {
               key,
-              value
+              value: value2
             } = node;
             if (this.isPrivateName(key)) {
               this.classScope.usePrivateName(this.getPrivateNameSV(key), key.start);
             }
-            this.toAssignable(value, isLHS);
+            this.toAssignable(value2, isLHS);
             break;
           }
           case "SpreadElement": {
@@ -14333,13 +14333,13 @@ var init_lib = __esm({
         const op = this.state.type;
         const isOperator = this.isBinaryOperator(op);
         if (this.isPrivateName(left)) {
-          const value = this.getPrivateNameSV(left);
+          const value2 = this.getPrivateNameSV(left);
           if (minPrec >= tokenOperatorPrecedence(54) || op !== 54 || !isOperator) {
             this.raise(Errors.PrivateInExpectedIn, leftStartLoc, {
-              identifierName: value
+              identifierName: value2
             });
           }
-          this.classScope.usePrivateName(value, leftStartLoc);
+          this.classScope.usePrivateName(value2, leftStartLoc);
         }
         if (isOperator) {
           let prec = tokenOperatorPrecedence(op);
@@ -14997,44 +14997,44 @@ var init_lib = __esm({
           return this.parseMetaProperty(node, id, "meta");
         }
       }
-      parseLiteralAtNode(value, type, node) {
-        this.addExtra(node, "rawValue", value);
+      parseLiteralAtNode(value2, type, node) {
+        this.addExtra(node, "rawValue", value2);
         this.addExtra(node, "raw", this.input.slice(this.offsetToSourcePos(node.start), this.state.end));
-        node.value = value;
+        node.value = value2;
         this.next();
         return this.finishNode(node, type);
       }
-      parseLiteral(value, type) {
+      parseLiteral(value2, type) {
         const node = this.startNode();
-        return this.parseLiteralAtNode(value, type, node);
+        return this.parseLiteralAtNode(value2, type, node);
       }
-      parseStringLiteral(value) {
-        return this.parseLiteral(value, "StringLiteral");
+      parseStringLiteral(value2) {
+        return this.parseLiteral(value2, "StringLiteral");
       }
-      parseNumericLiteral(value) {
-        return this.parseLiteral(value, "NumericLiteral");
+      parseNumericLiteral(value2) {
+        return this.parseLiteral(value2, "NumericLiteral");
       }
-      parseBigIntLiteral(value) {
+      parseBigIntLiteral(value2) {
         let bigInt;
         try {
-          bigInt = BigInt(value);
+          bigInt = BigInt(value2);
         } catch {
           bigInt = null;
         }
         const node = this.parseLiteral(bigInt, "BigIntLiteral");
         return node;
       }
-      parseRegExpLiteral(value) {
+      parseRegExpLiteral(value2) {
         const node = this.startNode();
         this.addExtra(node, "raw", this.input.slice(this.offsetToSourcePos(node.start), this.state.end));
-        node.pattern = value.pattern;
-        node.flags = value.flags;
+        node.pattern = value2.pattern;
+        node.flags = value2.flags;
         this.next();
         return this.finishNode(node, "RegExpLiteral");
       }
-      parseBooleanLiteral(value) {
+      parseBooleanLiteral(value2) {
         const node = this.startNode();
-        node.value = value;
+        node.value = value2;
         this.next();
         return this.finishNode(node, "BooleanLiteral");
       }
@@ -15167,11 +15167,11 @@ var init_lib = __esm({
           start,
           startLoc,
           end,
-          value
+          value: value2
         } = this.state;
         const elemStart = start + 1;
         const elem = this.startNodeAt(createPositionWithColumnOffset(startLoc, 1));
-        if (value === null) {
+        if (value2 === null) {
           if (!isTagged) {
             this.raise(Errors.InvalidEscapeSequenceTemplate, createPositionWithColumnOffset(this.state.firstInvalidTemplateEscapePos, 1));
           }
@@ -15181,7 +15181,7 @@ var init_lib = __esm({
         const elemEnd = end + endOffset;
         elem.value = {
           raw: this.input.slice(elemStart, elemEnd).replace(/\r\n?/g, "\n"),
-          cooked: value === null ? null : value.slice(1, endOffset)
+          cooked: value2 === null ? null : value2.slice(1, endOffset)
         };
         elem.tail = isTail;
         this.next();
@@ -15371,7 +15371,7 @@ var init_lib = __esm({
         } else {
           const {
             type,
-            value
+            value: value2
           } = this.state;
           let key;
           if (tokenIsKeywordOrIdentifier(type)) {
@@ -15379,13 +15379,13 @@ var init_lib = __esm({
           } else {
             switch (type) {
               case 134:
-                key = this.parseNumericLiteral(value);
+                key = this.parseNumericLiteral(value2);
                 break;
               case 133:
-                key = this.parseStringLiteral(value);
+                key = this.parseStringLiteral(value2);
                 break;
               case 135:
-                key = this.parseBigIntLiteral(value);
+                key = this.parseBigIntLiteral(value2);
                 break;
               case 137: {
                 const privateKeyLoc = this.state.startLoc;
@@ -16896,13 +16896,13 @@ var init_lib = __esm({
       parseClassElementName(member) {
         const {
           type,
-          value
+          value: value2
         } = this.state;
-        if ((type === 131 || type === 133) && member.static && value === "prototype") {
+        if ((type === 131 || type === 133) && member.static && value2 === "prototype") {
           this.raise(Errors.StaticPrototype, this.state.startLoc);
         }
         if (type === 137) {
-          if (value === "constructor") {
+          if (value2 === "constructor") {
             this.raise(Errors.ConstructorClassPrivateField, this.state.startLoc);
           }
           const key = this.parsePrivateName();
@@ -17748,7 +17748,7 @@ var init_lib = __esm({
       InvalidModifiersOrder: ({
         orderedModifiers
       }) => `'${orderedModifiers[0]}' modifier must precede '${orderedModifiers[1]}' modifier.`,
-      InvalidNamespaceName: (value) => `Namespace name cannot be '${value}'.`,
+      InvalidNamespaceName: (value2) => `Namespace name cannot be '${value2}'.`,
       InvalidPropertyAccessAfterInstantiationExpression: "Invalid property access after an instantiation expression. You can either wrap the instantiation expression in parentheses, or delete the type arguments.",
       InvalidTupleMemberLabel: "Tuple members must be labeled with a simple identifier.",
       MissingInterfaceName: "'interface' declarations must be followed by an identifier.",
@@ -18972,17 +18972,17 @@ var init_lib = __esm({
           node.kind = "module";
           const {
             type,
-            value
+            value: value2
           } = this.state;
           if (type === 133) {
-            node.id = super.parseStringLiteral(value);
+            node.id = super.parseStringLiteral(value2);
           } else if (tokenIsIdentifier(type)) {
             this.raise(TSErrors.InlineModuleDeclarationMustUseString, this.state.startLoc);
             node.id = this.tsParseEntityName(0);
           } else if (type === 2) {
             this.raise(TSErrors.EmptyNamespaceName, this.state.startLoc);
           } else {
-            this.raise(TSErrors.InvalidNamespaceName, this.state.startLoc, value);
+            this.raise(TSErrors.InvalidNamespaceName, this.state.startLoc, value2);
             node.id = super.parseExprAtom();
           }
         }
@@ -20982,11 +20982,11 @@ function pluginsFor(path4) {
   if (ext === ".ts" || ext === ".mts" || ext === ".cts") return ["typescript"];
   return ["jsx"];
 }
-function parseTs(path4, text, limits = TS_LIMITS) {
-  const pre = preParseCheck(text, limits);
+function parseTs(path4, text2, limits = TS_LIMITS) {
+  const pre = preParseCheck(text2, limits);
   if (pre) return { ok: false, code: pre.code, line: pre.line, col: 1 };
   try {
-    const ast = parse(text, { sourceType: "module", plugins: pluginsFor(path4), errorRecovery: false, attachComment: false });
+    const ast = parse(text2, { sourceType: "module", plugins: pluginsFor(path4), errorRecovery: false, attachComment: false });
     if (ast.errors && ast.errors.length) {
       const e = ast.errors[0];
       return { ok: false, code: "syntax", line: e.loc?.line ?? 1, col: (e.loc?.column ?? 0) + 1 };
@@ -21020,9 +21020,9 @@ function safePath(p, fallback = "a file with an unusual name") {
   const line = file === s2 ? "" : s2.slice(colon);
   return PATH_SAFE.test(file) && !file.split("/").includes("..") ? `${file}${line}` : fallback;
 }
-function lintPrompt(text) {
+function lintPrompt(text2) {
   const problems = [];
-  const t = String(text);
+  const t = String(text2);
   const lower = t.toLowerCase();
   if (t.includes("![")) problems.push("image-markdown");
   for (const m of t.matchAll(/https?:\/\/[^\s)`'"]{1,300}/g)) if (!ALLOWED_URLS.includes(m[0].replace(/[.,;]$/, ""))) problems.push("url-not-allowlisted");
@@ -21269,13 +21269,13 @@ function walkProject(rootArg, limits = LIMITS) {
       unread.push({ path: f.rel, kind: f.kind, reason: "open-failed" });
       continue;
     }
-    const text = decode(buf);
-    if (text == null) {
+    const text2 = decode(buf);
+    if (text2 == null) {
       unread.push({ path: f.rel, kind: f.kind, reason: "not-text" });
       continue;
     }
     total += buf.length;
-    files.push({ path: f.rel, kind: f.kind, text });
+    files.push({ path: f.rel, kind: f.kind, text: text2 });
   }
   return { root, files, unread: unread.sort((a, b) => compareBytes(a.path, b.path)), capped, nested: nested.sort(compareBytes) };
 }
@@ -21327,10 +21327,10 @@ function classifyColumn(name, type = null, tableName = null) {
     const last = ws[ws.length - 1];
     const idRef = last === "id" && ws.length > 1 && !ID_KEEP.has(ws[ws.length - 2]);
     if (!(META_LAST.has(last) && ws.length > 1 && (last !== "id" || idRef))) {
-      for (const [category, confidence, ...run] of RULES) {
-        if (!(hasRun(ws, run) || run.length > 1 && compact === run.join(""))) continue;
+      for (const [category, confidence, ...run2] of RULES) {
+        if (!(hasRun(ws, run2) || run2.length > 1 && compact === run2.join(""))) continue;
         if (fam === "time" && category !== "dob") continue;
-        if (category === "credential" && run[0] === "pin" && hasRun(ws, ["pin", "code"])) continue;
+        if (category === "credential" && run2[0] === "pin" && hasRun(ws, ["pin", "code"])) continue;
         if (fam === "number" && ["email", "name", "credential", "api_key", "message", "health", "gov_id", "address"].includes(category) && !["pincode", "zip", "zipcode", "postcode", "cep"].some((w) => ws.includes(w))) continue;
         if (fam === "date" && !["dob", "health"].includes(category)) continue;
         add(category, confidence, "name");
@@ -21354,7 +21354,7 @@ function classifyContainerName(name) {
     ["name", ["resumes"], ["cvs"]],
     ["location", ["locations"], ["tracking"]]
   ];
-  for (const [category, ...runs] of hints) for (const run of runs) if (hasRun(ws, run)) out.set(category, { category, confidence: "medium", by: "name" });
+  for (const [category, ...runs] of hints) for (const run2 of runs) if (hasRun(ws, run2)) out.set(category, { category, confidence: "medium", by: "name" });
   return [...out.values()].sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category));
 }
 var CATEGORIES, CATEGORY_ORDER, H, M, L, RULES, META_FIRST, META_LAST, ID_KEEP, PEOPLE_TABLES, hasRun, RANK;
@@ -21641,9 +21641,9 @@ var init_classify = __esm({
     META_LAST = /* @__PURE__ */ new Set(["verified", "confirmed", "enabled", "count", "set", "changed", "updated", "sent", "required", "opt", "consent", "visible", "public", "type", "kind", "status", "length", "len", "attempts", "expires", "expiry", "expired", "format", "template", "provider", "id"]);
     ID_KEEP = /* @__PURE__ */ new Set(["national", "voter", "tax", "upi", "kyc", "aadhaar", "aadhar", "passport", "pan", "email", "mail", "e"]);
     PEOPLE_TABLES = /^(users?|profiles?|accounts?|customers?|clients?|members?|students?|patients?|employees?|staff|contacts?|leads?|applicants?|candidates?|subscribers?|people|persons?|usuarios?|clientes?|pacientes?|alunos?|estudiantes?)$/;
-    hasRun = (ws, run) => {
-      outer: for (let i = 0; i + run.length <= ws.length; i++) {
-        for (let j = 0; j < run.length; j++) if (ws[i + j] !== run[j]) continue outer;
+    hasRun = (ws, run2) => {
+      outer: for (let i = 0; i + run2.length <= ws.length; i++) {
+        for (let j = 0; j < run2.length; j++) if (ws[i + j] !== run2[j]) continue outer;
         return true;
       }
       return false;
@@ -21706,6 +21706,16 @@ var init_reach = __esm({
 });
 
 // src/policy.mjs
+function viewAsks(view, ctx) {
+  let hit = false;
+  walk(view.query?.SelectStmt?.whereClause, (t, n) => {
+    if (t !== "FuncCall") return !hit;
+    const p = strings(n.funcname);
+    if (p[0] === "auth" || [...ctx.model.functions.values()].some((f) => f.name === p.at(-1))) hit = true;
+    return !hit;
+  }, 2e4);
+  return hit;
+}
 function unwrap(node) {
   let x = uncast(node);
   for (let i = 0; i < 6; i++) {
@@ -21742,20 +21752,23 @@ function isCaller(node, env) {
 }
 function readFrom(list) {
   const tables = [], conds = [];
-  const visit = (n, depth) => {
+  const visit = (n, depth, must) => {
     if (depth > 12) return false;
     if (n.RangeVar) {
       tables.push(rangeVarName(n.RangeVar));
       return true;
     }
-    const j = n.JoinExpr;
-    if (j && j.jointype === "JOIN_INNER" && !j.isNatural) {
-      if (j.quals) conds.push(j.quals);
-      return visit(j.larg, depth + 1) && visit(j.rarg, depth + 1);
+    if (n.RangeSubselect || n.RangeFunction) {
+      tables.push(null);
+      return true;
     }
-    return false;
+    const j = n.JoinExpr;
+    if (!j || j.isNatural) return false;
+    const type = j.jointype ?? "JOIN_INNER";
+    if (type === "JOIN_INNER" && j.quals && must) conds.push(j.quals);
+    return visit(j.larg, depth + 1, must && (type === "JOIN_INNER" || type === "JOIN_LEFT")) && visit(j.rarg, depth + 1, must && (type === "JOIN_INNER" || type === "JOIN_RIGHT"));
   };
-  return (list ?? []).every((n) => visit(n, 0)) && tables.length ? { tables, conds } : null;
+  return (list ?? []).every((n) => visit(n, 0, true)) && tables.length ? { tables, conds } : null;
 }
 function rowsFor(sel, ctx, env, depth, bare = false) {
   if (!sel || depth > MAX_DEPTH) return null;
@@ -21923,12 +21936,14 @@ function classify(node, ctx = {}, env = {}, depth = 0) {
   if (["AEXPR_OP", "AEXPR_IN", "AEXPR_OP_ANY", "AEXPR_LIKE", "AEXPR_ILIKE"].includes(a.kind) && l && r && fixed(l) && fixed(r) && (isColumn(l, env) || isColumn(r, env) || isFolderPart(l) || isFolderPart(r))) return rowOnly;
   return "unknown";
 }
-var MAX_DEPTH, NARROW, uncast, lit, fields, isCallerEmail, isParam, isColumn, conjuncts, constantOnly, isRole, inFunction;
+var MAX_DEPTH, viewRows, opensSomeRows, NARROW, uncast, lit, fields, isCallerEmail, isParam, isColumn, conjuncts, constantOnly, isRole, inFunction;
 var init_policy = __esm({
   "src/policy.mjs"() {
     init_rolelock();
     init_reach();
     MAX_DEPTH = 40;
+    viewRows = (view, ctx) => rowsFor(view.query?.SelectStmt, ctx, {}, 0);
+    opensSomeRows = (node, ctx) => classify(node, { ...ctx, rows: true }) === "anyone";
     NARROW = /* @__PURE__ */ new Set(["signed-in", "members", "owner", "service-role"]);
     uncast = (n) => {
       let x = n;
@@ -21977,12 +21992,201 @@ var init_policy = __esm({
   }
 });
 
+// src/unroll.mjs
+function format([template, ...args]) {
+  if (typeof template !== "string") stop();
+  let i = 0;
+  const out = template.replace(/%(?:(\d+)\$)?(.?)/gs, (_, at, k) => {
+    if (k === "%" && !at) return "%";
+    if (at) i = Number(at) - 1;
+    if (!"IsL".includes(k) || !k || i < 0 || i >= args.length) stop();
+    const v = text(args[i++]);
+    return k === "I" ? quoteIdent2(v) : k === "L" ? `'${v.replace(/'/g, "''")}'` : v;
+  });
+  return out;
+}
+function evaluate(node, env) {
+  const x = uncast2(node);
+  if (!x) stop();
+  const l = literal(x);
+  if (l) return l.kind === "null" ? null : l.value;
+  if (x.ColumnRef) {
+    const f = strings(x.ColumnRef.fields);
+    if (f.length !== (x.ColumnRef.fields ?? []).length) stop();
+    const v = f.length === 1 ? env.get(f[0]) : f.length === 2 ? env.get(f[0])?.[f[1]] : void 0;
+    return v === void 0 ? stop() : v;
+  }
+  if (x.A_ArrayExpr) return (x.A_ArrayExpr.elements ?? []).map((e) => evaluate(e, env));
+  if (x.FuncCall) {
+    const p = strings(x.FuncCall.funcname).filter((s2) => s2 !== "pg_catalog");
+    const args = (x.FuncCall.args ?? []).map((a2) => evaluate(a2, env));
+    if (p.length !== 1 || x.FuncCall.func_variadic) stop();
+    if (p[0] === "format") return format(args);
+    if (p[0] === "quote_ident" && args.length === 1) return quoteIdent2(text(args[0]));
+    if (p[0] === "lower" && args.length === 1) return text(args[0]).toLowerCase();
+    return stop();
+  }
+  const a = x.A_Expr;
+  if (a?.kind === "AEXPR_OP") {
+    const op = strings(a.name)[0], [v, w] = [evaluate(a.lexpr, env), evaluate(a.rexpr, env)];
+    if (op === "||") return text(v) + text(w);
+    if (v == null || w == null || typeof v !== typeof w || typeof v === "object") stop();
+    if (op === "=") return v === w;
+    if (op === "<>") return v !== w;
+  }
+  if (a?.kind === "AEXPR_IN") {
+    const v = evaluate(a.lexpr, env), list = (a.rexpr?.List?.items ?? []).map((i) => evaluate(i, env));
+    if (v == null || list.some((i) => typeof i !== typeof v)) stop();
+    return strings(a.name)[0] === "=" ? list.includes(v) : !list.includes(v);
+  }
+  if (x.BoolExpr) {
+    const v = x.BoolExpr.args.map((n) => evaluate(n, env));
+    if (v.some((b) => typeof b !== "boolean")) stop();
+    return x.BoolExpr.boolop === "AND_EXPR" ? v.every(Boolean) : x.BoolExpr.boolop === "OR_EXPR" ? v.some(Boolean) : !v[0];
+  }
+  if (x.CaseExpr) {
+    const c = x.CaseExpr, on = c.arg ? evaluate(c.arg, env) : void 0;
+    for (const w of (c.args ?? []).map((n) => n.CaseWhen)) {
+      const v = evaluate(w.expr, env);
+      if (v == null || (c.arg ? typeof v !== typeof on : typeof v !== "boolean")) stop();
+      if (c.arg ? v === on : v) return evaluate(w.result, env);
+    }
+    return c.defresult ? evaluate(c.defresult, env) : null;
+  }
+  if (x.NullTest) return evaluate(x.NullTest.arg, env) == null === (x.NullTest.nulltesttype === "IS_NULL");
+  return stop();
+}
+function listRows(sql, env) {
+  const r = tryParse(sql);
+  const s2 = r.ok && r.value.stmts?.length === 1 ? r.value.stmts[0].stmt?.SelectStmt : null;
+  const plain = (q) => q && (q.op === void 0 || q.op === "SETOP_NONE") && !q.withClause && !q.whereClause && !q.groupClause && !q.havingClause && !q.limitCount && !q.limitOffset && !q.distinctClause;
+  if (!plain(s2)) stop();
+  const fromValues = (q, names) => q.valuesLists.map((row) => Object.fromEntries((row.List?.items ?? []).map((v, i) => [names?.[i] ?? `column${i + 1}`, evaluate(v, env)])));
+  const unnest = (fc, name) => {
+    const v = fc && strings(fc.funcname).join(".") === "unnest" && fc.args?.length === 1 ? evaluate(fc.args[0], env) : stop();
+    return Array.isArray(v) ? v.map((e) => ({ [name]: e })) : stop();
+  };
+  if (s2.valuesLists) return fromValues(s2);
+  const targets = (s2.targetList ?? []).map((t) => t.ResTarget);
+  if (!s2.fromClause) return targets.length === 1 ? unnest(targets[0].val?.FuncCall, targets[0].name ?? "unnest") : stop();
+  if (s2.fromClause.length !== 1) stop();
+  const sub = s2.fromClause[0].RangeSubselect, fn = s2.fromClause[0].RangeFunction;
+  let rows;
+  if (sub) {
+    const q = sub.subquery?.SelectStmt;
+    if (!plain(q) || !q.valuesLists) stop();
+    rows = fromValues(q, strings(sub.alias?.colnames ?? []));
+  } else if (fn && !fn.ordinality && fn.functions?.length === 1) {
+    rows = unnest(fn.functions[0].List?.items?.[0]?.FuncCall, strings(fn.alias?.colnames ?? [])[0] ?? fn.alias?.aliasname ?? "unnest");
+  } else stop();
+  if (targets.length === 1 && targets[0].val?.ColumnRef?.fields?.some((f) => f.A_Star)) return rows;
+  return rows.map((row) => Object.fromEntries(targets.map((t) => {
+    const f = strings(t.val?.ColumnRef?.fields ?? []);
+    const c = f.at(-1);
+    return c != null && Object.hasOwn(row, c) ? [t.name ?? c, row[c]] : stop();
+  })));
+}
+function run(body, env, datums, out) {
+  const bind = (v, row) => {
+    if (v?.PLpgSQL_rec) return env.set(v.PLpgSQL_rec.refname, row);
+    const fields2 = v?.PLpgSQL_row?.fields;
+    const values = Object.values(row);
+    if (!fields2 || fields2.length !== values.length) stop();
+    fields2.forEach((f, i) => env.set(f.name, values[i]));
+  };
+  const nameOf = (n) => datums[n]?.PLpgSQL_var?.refname ?? stop();
+  for (const node of body ?? []) {
+    const k = Object.keys(node)[0], s2 = node[k];
+    if (out.length > LIMIT) stop();
+    if (k === "PLpgSQL_stmt_return" && !s2.expr) return;
+    if (k === "PLpgSQL_stmt_raise" && s2.elog_level < 21) continue;
+    if (k === "PLpgSQL_stmt_block" && !s2.exceptions) run(s2.body, env, datums, out);
+    else if (k === "PLpgSQL_stmt_foreach_a" && !s2.slice) {
+      const list = value(s2.expr, env);
+      if (!Array.isArray(list)) stop();
+      for (const v of list) {
+        env.set(nameOf(s2.varno), v);
+        run(s2.body, env, datums, out);
+      }
+    } else if (k === "PLpgSQL_stmt_fors") {
+      for (const row of listRows(query(s2.query), env)) {
+        bind(s2.var, row);
+        run(s2.body, env, datums, out);
+      }
+    } else if (k === "PLpgSQL_stmt_assign") {
+      const m = /^\s*"?([a-z_][\w$]*)"?\s*:?=\s*([\s\S]+)$/i.exec(query(s2.expr));
+      const r = m ? parseExpression(m[2]) : null;
+      if (!r?.ok || m[1].toLowerCase() !== nameOf(s2.varno)) stop();
+      env.set(nameOf(s2.varno), evaluate(r.value, env));
+    } else if (k === "PLpgSQL_stmt_if") {
+      const yes = (e) => {
+        const v = value(e, env);
+        return typeof v === "boolean" ? v : stop();
+      };
+      const branch = yes(s2.cond) ? s2.then_body : (s2.elsif_list ?? []).map((e) => e.PLpgSQL_if_elsif).find((e) => yes(e.cond))?.stmts ?? s2.else_body;
+      run(branch, env, datums, out);
+    } else if (k === "PLpgSQL_stmt_dynexecute" && !s2.into && !s2.params) out.push({ sql: text(value(s2.query, env)), line: s2.lineno ?? 1 });
+    else if (k === "PLpgSQL_stmt_execsql" && !s2.into) out.push({ sql: query(s2.sqlstmt), line: s2.lineno ?? 1, fixed: true });
+    else stop();
+  }
+}
+function unroll(st) {
+  const p = tryParsePlpgsql(st.text);
+  const fn = p.ok && p.value.plpgsql_funcs?.length === 1 ? p.value.plpgsql_funcs[0].PLpgSQL_function : null;
+  if (!fn?.action) return null;
+  const out = [];
+  try {
+    const env = /* @__PURE__ */ new Map();
+    for (const d of fn.datums ?? []) if (d.PLpgSQL_var?.default_val) env.set(d.PLpgSQL_var.refname, value(d.PLpgSQL_var.default_val, env));
+    run([fn.action], env, fn.datums ?? [], out);
+    const names = new Set(env.keys());
+    return out.flatMap(({ sql, line, fixed }) => {
+      const r = tryParse(sql);
+      if (!r.ok) stop();
+      return (r.value.stmts ?? []).map(({ stmt }) => {
+        const kind = Object.keys(stmt)[0];
+        if (kind === "DoStmt" || kind === "CreateFunctionStmt" || kind === "CallStmt" || kind === "SelectStmt") stop();
+        if (fixed && [...names].some((n) => new RegExp(`(^|[^\\w$])${n.replace(/\$/g, "\\$")}($|[^\\w$])`, "i").test(sql))) stop();
+        const at = st.line + line - 1;
+        return { index: st.index, kind, node: stmt[kind], base: 0, start: 0, end: sql.length, line: at, endLine: at, text: sql, unrolled: true };
+      });
+    });
+  } catch (e) {
+    if (e instanceof Stop || e instanceof RangeError) return null;
+    throw e;
+  }
+}
+var LIMIT, Stop, stop, uncast2, quoteIdent2, text, query, value;
+var init_unroll = __esm({
+  "src/unroll.mjs"() {
+    init_rolelock();
+    LIMIT = 3e3;
+    Stop = class extends Error {
+    };
+    stop = () => {
+      throw new Stop();
+    };
+    uncast2 = (n) => {
+      let x = n;
+      while (x?.TypeCast) x = x.TypeCast.arg;
+      return x;
+    };
+    quoteIdent2 = (s2) => /^[a-z_][a-z0-9_]*$/.test(s2) ? s2 : `"${s2.replace(/"/g, '""')}"`;
+    text = (v) => typeof v === "string" ? v : typeof v === "number" ? String(v) : stop();
+    query = (e) => e?.PLpgSQL_expr?.query ?? stop();
+    value = (e, env) => {
+      const r = parseExpression(query(e));
+      return r.ok ? evaluate(r.value, env) : stop();
+    };
+  }
+});
+
 // src/dynamic.mjs
-function executeTemplate(text) {
-  const m = /^\s*execute\s+(format\s*\(\s*)?/i.exec(text);
+function executeTemplate(text2) {
+  const m = /^\s*execute\s+(format\s*\(\s*)?/i.exec(text2);
   if (!m) return null;
   let i = m[0].length, out = "";
-  const q = text.slice(i);
+  const q = text2.slice(i);
   const dollar = /^\$([a-z_]*)\$/i.exec(q);
   if (dollar) {
     const end = q.indexOf(dollar[0], dollar[0].length);
@@ -21990,14 +22194,14 @@ function executeTemplate(text) {
     out = q.slice(dollar[0].length, end);
     i += end + dollar[0].length;
   } else {
-    if (text[i] !== "'") return null;
+    if (text2[i] !== "'") return null;
     for (i++; ; i++) {
-      if (i >= text.length) return null;
-      if (text[i] !== "'") {
-        out += text[i];
+      if (i >= text2.length) return null;
+      if (text2[i] !== "'") {
+        out += text2[i];
         continue;
       }
-      if (text[i + 1] === "'") {
+      if (text2[i + 1] === "'") {
         out += "'";
         i++;
         continue;
@@ -22006,7 +22210,7 @@ function executeTemplate(text) {
     }
     i++;
   }
-  const after = text.slice(i);
+  const after = text2.slice(i);
   return (m[1] ? /^\s*[,)]/ : /^\s*(;|using\b|$)/i).test(after) ? out : null;
 }
 function dynamicEffect(template) {
@@ -22016,6 +22220,7 @@ function dynamicEffect(template) {
   const found = parts.map((p) => {
     if (HARMLESS2.some((r) => r.test(p))) return null;
     if (GRANT.test(p)) return { grant: true };
+    if (RLS_ON.test(p)) return { rls: true };
     for (const r of LITERAL_TABLE) {
       const m = r.exec(p);
       if (m && !/%s/.test(p.replace(/^grant\s+select\s*\(\s*%s\s*\)/i, ""))) return { table: m[2].toLowerCase() };
@@ -22025,14 +22230,13 @@ function dynamicEffect(template) {
   if (found.includes(void 0)) return void 0;
   const rest = found.filter(Boolean);
   if (!rest.length) return null;
-  const tables = new Set(rest.map((r) => r.table));
-  return tables.size === 1 ? rest[0] : void 0;
+  return new Set(rest.map((r) => JSON.stringify(r))).size === 1 ? rest[0] : void 0;
 }
-function doBlockMayChangeAccess(text) {
-  const t = text.replace(/--[^\n]*/g, " ").replace(/'(?:[^']|'')*'/g, "''").replace(/\b(insert\s+into|references|constraint|on)\s+[\w$."]+\s*\(/gi, " ").replace(/\bpg_(?:policies|policy)\b/gi, "policy");
+function doBlockMayChangeAccess(text2) {
+  const t = text2.replace(/--[^\n]*/g, " ").replace(/'(?:[^']|'')*'/g, "''").replace(/\b(insert\s+into|references|constraint|on)\s+[\w$."]+\s*\(/gi, " ").replace(/\bpg_(?:policies|policy)\b/gi, "policy");
   return ACCESS_WORDS.test(t);
 }
-var NAME, ON, re, REST, HARMLESS2, GRANT, LITERAL_TABLE, ACCESS_WORDS;
+var NAME, ON, re, REST, HARMLESS2, GRANT, RLS_ON, LITERAL_TABLE, ACCESS_WORDS;
 var init_dynamic = __esm({
   "src/dynamic.mjs"() {
     NAME = String.raw`(?:%[IsL]|"[^"]+"|[a-z_][\w$]*)(?:\.(?:%[IsL]|"[^"]+"|[a-z_][\w$]*))?`;
@@ -22044,7 +22248,6 @@ var init_dynamic = __esm({
       re(String.raw`create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s${REST}`),
       re(String.raw`alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}\s+drop\s+constraint\s+(?:if\s+exists\s+)?${NAME}(?:\s+cascade)?`),
       re(String.raw`alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}\s+add\s+constraint\s+${NAME}\s+(?:check|unique|foreign\s+key|primary\s+key)\b${REST}`),
-      re(String.raw`alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}\s+(?:enable|force)\s+row\s+level\s+security`),
       re(String.raw`alter\s+publication\s+${NAME}\s+(?:add|drop)\s+table\s+${NAME}`),
       re(String.raw`(?:alter|drop)\s+(?:function|procedure|routine)\s[\s\S]*`),
       re(String.raw`(?:grant|revoke)\s[^;]*?\son\s+(?:all\s+)?(?:function|functions|procedure|procedures|routine|routines)\s[\s\S]*`),
@@ -22058,6 +22261,7 @@ var init_dynamic = __esm({
       re(String.raw`create\s+policy\s+${NAME}${ON}${NAME}\s+(?:as\s+permissive\s+)?for\s+(?:insert|update|delete)\b[\s\S]*`)
     ];
     GRANT = re(String.raw`grant\s+(?:all(?:\s+privileges)?|[a-z,\s]+?)${ON}${NAME}\s+to\s+(?:(?:anon|authenticated|service_role|postgres)\s*,?\s*)+`);
+    RLS_ON = re(String.raw`alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}\s+(?:enable|force)\s+row\s+level\s+security`);
     LITERAL_TABLE = [
       /^(?:alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?)(?:public\.)?("?)([a-z_][\w$]*)\1(?=\s)(?!\.)/is,
       new RegExp(String.raw`^(?:create|alter)\s+policy\s+${NAME}${ON}(?:public\.)?("?)([a-z_][\w$]*)\1(?=\s)`, "is"),
@@ -22094,7 +22298,8 @@ function policyReach(policies, { anonSelect, authSelect, bucket = null, proof = 
       notes.push("conditional-policy");
     }
     if (cls === "service-role") continue;
-    evidence.push({ policy: p.name, at: where(p.where), reads: cls });
+    const some = cls === "unknown" && opensSomeRows(p.using, { ...proof, bucket });
+    evidence.push({ policy: p.name, at: where(p.where), reads: cls, ...some ? { some: forAnon ? "anyone" : "signed-in" } : {} });
     if (forAnon) levels.push(cls === "anyone" ? "anyone" : cls === "unknown" ? "unknown" : null);
     if (forAuth) levels.push(cls === "anyone" || cls === "signed-in" ? "signed-in" : cls);
   }
@@ -22113,6 +22318,8 @@ function canSelect(rel, role) {
 function relationReach(model, rel, ctx) {
   const r = relationReachInner(model, rel, ctx);
   const uncertain = uncertaintyFor(model, rel, ctx);
+  if (r.level === "anyone" && r.rlsOff && model.unknownEffects.some((u) => u.rls)) return { ...r, level: "unknown", why: [...r.why, "a loop Data Map couldn't follow switches Row Level Security on for some tables, and this may be one"] };
+  if (r.level === "signed-in") return uncertain.length ? { ...r, why: [...r.why, ...uncertain] } : r;
   if (uncertain.length && r.level !== "anyone") return { ...r, level: "unknown", why: [...r.why, ...uncertain] };
   return r;
 }
@@ -22140,14 +22347,27 @@ function relationReachInner(model, rel, ctx) {
         why.push("the view uses the caller's rights, and Data Map couldn't tell which table's rules apply");
       }
     }
+    const own = level === "service-role" ? null : viewRows(rel, ctx.proof);
+    if (own) {
+      const narrowed = allOf([level, own]);
+      if (narrowed !== level) {
+        level = narrowed;
+        why.push("the view's own query returns only rows it links to the signed-in user");
+      }
+    }
+    if (!own && (level === "anyone" || level === "signed-in") && viewAsks(rel, ctx.proof)) {
+      level = "unknown";
+      why.push("the view's own query asks who the caller is in a way Data Map can't work out");
+    }
     if (rel.where?.conditional || rel.where?.via) level = "unknown";
-    return { level, why, evidence, viaRls: null };
+    return { level, why, evidence };
   }
   if (!anon.granted && !auth.granted) {
     level = "service-role";
   } else if (!rel.rls.enabled) {
     level = anon.granted ? "anyone" : "signed-in";
     why.push("Row Level Security is off");
+    return { level, why, evidence, rlsOff: true };
   } else {
     if (rel.rls.where) evidence.push({ rls: "on", at: where(rel.rls.where) });
     const pr = policyReach([...rel.policies.values()], { anonSelect: anon.granted, authSelect: auth.granted, proof: ctx.proof });
@@ -22157,7 +22377,7 @@ function relationReachInner(model, rel, ctx) {
     else {
       why.push("Row Level Security is on; read by its SELECT policies");
       const words2 = { anyone: "every row, for anyone", "signed-in": "every row, for any signed-in user", members: "signed-in users who pass its check", owner: "each user's own rows", unknown: "rows Data Map can't work out" };
-      for (const p of pr.evidence.slice(0, 3)) why.push(`policy "${String(p.policy).slice(0, 80)}" lets in ${words2[p.reads] ?? "unknown rows"}`);
+      for (const p of pr.evidence.slice(0, 3)) why.push(`policy "${String(p.policy).slice(0, 80)}" lets in ${p.some ? `${p.some === "anyone" ? "anyone" : "any signed-in user"}, to the rows that match its condition` : words2[p.reads] ?? "unknown rows"}`);
     }
     if (pr.restrictive.length && (level === "anyone" || level === "signed-in")) {
       level = "unknown";
@@ -22174,7 +22394,7 @@ function relationReachInner(model, rel, ctx) {
 function uncertaintyFor(model, rel, ctx) {
   const out = [];
   const name = rel.name;
-  if (model.unknownEffects.some((u) => u.table == null && !u.grant || u.table === name || u.grant && rightsTaken(rel))) out.push("a statement Data Map couldn't model may change it");
+  if (model.unknownEffects.some((u) => anyTable(u) || u.table === name || u.grant && rightsTaken(rel))) out.push("a statement Data Map couldn't model may change it");
   if (model.wouldErrors.some((w) => w.object === name || w.object === rel.key)) out.push("a statement about it would fail on `supabase db push`");
   if (ctx.unreadSql.length) out.push(`${ctx.unreadSql.length} SQL file${ctx.unreadSql.length > 1 ? "s" : ""} couldn't be read`);
   if (ctx.unparsedTexts.some((t) => namesIt(t, name))) out.push("a SQL statement that names it couldn't be parsed");
@@ -22232,9 +22452,9 @@ function bucketsFrom(parsedFiles) {
 function scopeUnknownEffect(u, texts) {
   if (NOT_ABOUT_READING.has(u.code)) return null;
   if (u.table != null) return u;
-  const text = texts.get(u.file);
-  if (typeof text !== "string" || !Number.isInteger(u.line)) return u;
-  const lines = text.split(/\r?\n/);
+  const text2 = texts.get(u.file);
+  if (typeof text2 !== "string" || !Number.isInteger(u.line)) return u;
+  const lines = text2.split(/\r?\n/);
   if (typeof lines[u.line - 1] !== "string") return u;
   if (u.code === "dynamic-sql") {
     const from = lines.slice(u.line - 1, u.line + 60).join("\n");
@@ -22258,7 +22478,8 @@ function tempOnlyTables(parsedFiles) {
   }
   return new Set([...temp].filter((n) => !normal.has(n)));
 }
-function supabaseFromCode(parsedFiles, { unreadSql = [], texts = /* @__PURE__ */ new Map() } = {}) {
+function supabaseFromCode(files, { unreadSql = [], texts = /* @__PURE__ */ new Map() } = {}) {
+  const parsedFiles = files.map((p) => p.statements.some((st) => st.kind === "DoStmt") ? { ...p, statements: p.statements.flatMap((st) => st.kind === "DoStmt" ? unroll(st) ?? [st] : [st]) } : p);
   const fullModel = buildModel(parsedFiles);
   const model = { ...fullModel, unknownEffects: fullModel.unknownEffects.map((u) => scopeUnknownEffect(u, texts)).filter(Boolean) };
   const unparsedTexts = [];
@@ -22271,7 +22492,7 @@ function supabaseFromCode(parsedFiles, { unreadSql = [], texts = /* @__PURE__ */
   const ACCESS = /* @__PURE__ */ new Set(["AlterTableStmt", "CreatePolicyStmt", "AlterPolicyStmt", "DropStmt", "GrantStmt", "RenameStmt", "ViewStmt", "AlterOwnerStmt", "DoStmt", "CreateFunctionStmt"]);
   const looseTexts = parsedFiles.filter((p) => !isAppliedPath(p.path)).flatMap((p) => p.statements.filter((st) => ACCESS.has(st.kind)).map((st) => st.text.toLowerCase()));
   const ctx = { unreadSql, unparsedTexts, doTexts, looseTexts };
-  const blind = unreadSql.length > 0 || model.unknownEffects.some((u) => u.table == null && !u.grant);
+  const blind = unreadSql.length > 0 || model.unknownEffects.some(anyTable);
   const named = (texts2, f) => texts2.some((t) => namesIt(t, f.name));
   ctx.proof = {
     model,
@@ -22318,7 +22539,7 @@ function supabaseFromCode(parsedFiles, { unreadSql = [], texts = /* @__PURE__ */
       why.push(pr.level == null ? "the bucket is private and no SELECT policy on storage.objects lets anon or authenticated read it" : "the bucket is private; read by the SELECT policies on storage.objects");
     }
     const unc = [];
-    if (model.unknownEffects.some((u) => u.table == null && !u.grant || u.table === "objects")) unc.push("a statement Data Map couldn't model may change the storage policies");
+    if (model.unknownEffects.some((u) => anyTable(u) || u.table === "objects")) unc.push("a statement Data Map couldn't model may change the storage policies");
     if (unreadSql.length) unc.push(`${unreadSql.length} SQL file${unreadSql.length > 1 ? "s" : ""} couldn't be read`);
     if (unc.length && level !== "anyone") {
       level = "unknown";
@@ -22333,12 +22554,13 @@ function supabaseFromCode(parsedFiles, { unreadSql = [], texts = /* @__PURE__ */
   if (fullModel.unknownEffects.length) notes.push({ code: "sql-unmodelled", count: fullModel.unknownEffects.length, setAside: fullModel.unknownEffects.length - model.unknownEffects.length, where: fullModel.unknownEffects.slice(0, 20).map((u) => ({ file: u.file, line: u.line, code: u.code })) });
   return { relations, buckets, notes, hasStorageObjects: !!objects };
 }
-var where, columnName, mentionsBucketId, namesIt, rightsTaken, NESTED_FUNCTION, NOT_ABOUT_READING, SQL_TEST_PATH;
+var where, columnName, mentionsBucketId, namesIt, anyTable, rightsTaken, NESTED_FUNCTION, NOT_ABOUT_READING, SQL_TEST_PATH;
 var init_supabase = __esm({
   "src/supabase.mjs"() {
     init_rolelock();
     init_reach();
     init_policy();
+    init_unroll();
     init_dynamic();
     init_policy();
     where = (p) => p && p.file ? { file: p.file, line: p.line || null } : null;
@@ -22355,13 +22577,14 @@ var init_supabase = __esm({
       }, 2e4);
       return found;
     };
-    namesIt = (text, name) => {
+    namesIt = (text2, name) => {
       const n = name.toLowerCase();
-      for (let i = text.indexOf(n); i >= 0; i = text.indexOf(n, i + 1)) {
-        if (!/[a-z0-9_$]/.test(text[i - 1] ?? " ") && !/[a-z0-9_$]/.test(text[i + n.length] ?? " ")) return true;
+      for (let i = text2.indexOf(n); i >= 0; i = text2.indexOf(n, i + 1)) {
+        if (!/[a-z0-9_$]/.test(text2[i - 1] ?? " ") && !/[a-z0-9_$]/.test(text2[i + n.length] ?? " ")) return true;
       }
       return false;
     };
+    anyTable = (u) => u.table == null && !u.grant && !u.rls;
     rightsTaken = (rel) => !canSelect(rel, "anon").granted || !canSelect(rel, "authenticated").granted;
     NESTED_FUNCTION = /^\s*create\s+(or\s+replace\s+)?function\b/i;
     NOT_ABOUT_READING = /* @__PURE__ */ new Set(["alter-unknown-function", "trigger-on-unknown-relation"]);
@@ -22477,9 +22700,9 @@ function covers(P, E) {
   }
   return i === E.length;
 }
-function parseRulesFile(path4, text, service) {
-  if (text.length > MAX_RULES_BYTES) return { entries: [], errors: 1, unread: true, levelFor: () => "unknown" };
-  const p = new RulesParser(text);
+function parseRulesFile(path4, text2, service) {
+  if (text2.length > MAX_RULES_BYTES) return { entries: [], errors: 1, unread: true, levelFor: () => "unknown" };
+  const p = new RulesParser(text2);
   const root = p.block();
   const flat = flatten(root);
   const strip = (segs) => {
@@ -22517,11 +22740,11 @@ function parseRulesFile(path4, text, service) {
   }
   return { entries, errors: p.errors, unread: false, levelFor: (E) => levelFor(E).level };
 }
-function parseRtdbRules(path4, text) {
-  if (text.length > MAX_RULES_BYTES) return { entries: [], errors: 1, unread: true };
+function parseRtdbRules(path4, text2) {
+  if (text2.length > MAX_RULES_BYTES) return { entries: [], errors: 1, unread: true };
   let json;
   try {
-    json = JSON.parse(stripComments(text).replace(/,(\s*[}\]])/g, "$1"));
+    json = JSON.parse(stripComments(text2).replace(/,(\s*[}\]])/g, "$1"));
   } catch {
     return { entries: [], errors: 1, unread: true };
   }
@@ -22552,8 +22775,8 @@ var init_firebase = __esm({
     init_reach();
     MAX_RULES_BYTES = 1024 * 1024;
     RulesParser = class {
-      constructor(text) {
-        this.s = stripComments(text);
+      constructor(text2) {
+        this.s = stripComments(text2);
         this.i = 0;
         this.errors = 0;
         this.steps = 0;
@@ -22728,11 +22951,11 @@ function objectKeys(n) {
   }
   return out;
 }
-function selectColumns(text) {
+function selectColumns(text2) {
   const out = [];
   let depth = 0;
   let cur = "";
-  for (const c of String(text).slice(0, 4e3)) {
+  for (const c of String(text2).slice(0, 4e3)) {
     if (c === "(") depth++;
     else if (c === ")") depth--;
     if (depth === 0 && c === ",") {
@@ -22906,7 +23129,7 @@ function relName(e) {
 }
 function fixPromptFor(e) {
   const at = e.at?.file ? ` (Data Map found it in ${safePathName(e.at.file)})` : "";
-  let text = null;
+  let text2 = null;
   if (e.platform === "supabase" && (e.kind === "table" || e.kind === "view")) {
     const t = relName(e);
     const kindWord = e.kind === "view" ? "view" : "table";
@@ -22916,32 +23139,32 @@ function fixPromptFor(e) {
     const end = "Write the change as a new migration, show it to me before applying it, and then list who can read this " + kindWord + " afterwards.";
     const policies = policyNames(e);
     if (e.kind === "view" && e.why.some((w) => /owner's rights/.test(w))) {
-      text = `${head} The view runs with its owner's rights, so Row Level Security on its tables doesn't apply, and ${e.reach === "anyone" ? "anyone with the public anon key" : "any signed-in user"} can read every row through it. Recreate the view with (security_invoker = true) so the tables' own policies apply, or revoke select on it from anon and authenticated if the app doesn't read it from the browser. ${end}`;
+      text2 = `${head} The view runs with its owner's rights, so Row Level Security on its tables doesn't apply, and ${e.reach === "anyone" ? "anyone with the public anon key" : "any signed-in user"} can read every row through it. Recreate the view with (security_invoker = true) so the tables' own policies apply, or revoke select on it from anon and authenticated if the app doesn't read it from the browser. ${end}`;
     } else if (e.reach === "anyone" && e.why.includes("Row Level Security is off")) {
-      text = `${head} Row Level Security is off on it, so anyone with the public anon key can read every row. Turn Row Level Security on for ${t}, then ${ownerPolicy}. Don't add any policy for anon. ${pub} ${end}`;
+      text2 = `${head} Row Level Security is off on it, so anyone with the public anon key can read every row. Turn Row Level Security on for ${t}, then ${ownerPolicy}. Don't add any policy for anon. ${pub} ${end}`;
     } else if (e.reach === "anyone") {
-      text = `${head} A SELECT policy${policies.length ? ` (${policies.join(", ")})` : ""} lets anyone with the public anon key read every row. Replace it: ${ownerPolicy}, and give anon no SELECT policy. ${pub} ${end}`;
+      text2 = `${head} A SELECT policy${policies.length ? ` (${policies.join(", ")})` : ""} lets anyone with the public anon key read every row. Replace it: ${ownerPolicy}, and give anon no SELECT policy. ${pub} ${end}`;
     } else if (e.reach === "signed-in") {
-      text = `${head} ${e.why.includes("Row Level Security is off") ? "Row Level Security is off and anon has no select grant, so any signed-in user can read every row." : `A SELECT policy${policies.length ? ` (${policies.join(", ")})` : ""} lets any signed-in user read every row, not only their own.`} Anyone can sign up, so this is close to public. Change it: ${ownerPolicy}. If users must see each other's rows (a team or a shared list), limit it to members of the same team, and move personal columns they don't need out of reach. ${end}`;
+      text2 = `${head} ${e.why.includes("Row Level Security is off") ? "Row Level Security is off and anon has no select grant, so any signed-in user can read every row." : `A SELECT policy${policies.length ? ` (${policies.join(", ")})` : ""} lets any signed-in user read every row, not only their own.`} Anyone can sign up, so this is close to public. Change it: ${ownerPolicy}. If users must see each other's rows (a team or a shared list), limit it to members of the same team, and move personal columns they don't need out of reach. ${end}`;
     } else {
-      text = `${head} Data Map couldn't work out from the migrations who can read it. Look at its grants, whether Row Level Security is on, and every SELECT policy on it (also any made in the Supabase dashboard). Tell me in plain words who can read which rows today: anyone with the anon key, any signed-in user, only the row's owner, or only the service role. If it is more than the row's owner, ${ownerPolicy}. Don't change anything until you've shown me what you found.`;
+      text2 = `${head} Data Map couldn't work out from the migrations who can read it. Look at its grants, whether Row Level Security is on, and every SELECT policy on it (also any made in the Supabase dashboard). Tell me in plain words who can read which rows today: anyone with the anon key, any signed-in user, only the row's owner, or only the service role. If it is more than the row's owner, ${ownerPolicy}. Don't change anything until you've shown me what you found.`;
     }
   } else if (e.platform === "supabase" && e.kind === "bucket") {
     const b = safePathName(e.name);
-    if (e.reach === "anyone") text = `In my Supabase project, the storage bucket ${b}${at} has ${what(e)}, and anyone can download its files. Make the bucket private (public = false) in a new migration, add storage policies on storage.objects so each signed-in user reads only files in their own folder (for example (storage.foldername(name))[1] = (select auth.uid())::text), and change the app to show files with signed URLs that expire. Show me the migration and the code changes before applying them.`;
-    else if (e.reach === "signed-in") text = `In my Supabase project, any signed-in user can read every file in the storage bucket ${b}${at}, which has ${what(e)}. Change the SELECT policy on storage.objects for this bucket so each user reads only files in their own folder (for example (storage.foldername(name))[1] = (select auth.uid())::text). Show me the migration before applying it.`;
-    else text = `In my Supabase project, Data Map couldn't tell who can read the storage bucket ${b}${at}, which has ${what(e)}. Check whether the bucket is public and list every policy on storage.objects that applies to it, then tell me in plain words who can download its files. Don't change anything until you've shown me what you found.`;
+    if (e.reach === "anyone") text2 = `In my Supabase project, the storage bucket ${b}${at} has ${what(e)}, and anyone can download its files. Make the bucket private (public = false) in a new migration, add storage policies on storage.objects so each signed-in user reads only files in their own folder (for example (storage.foldername(name))[1] = (select auth.uid())::text), and change the app to show files with signed URLs that expire. Show me the migration and the code changes before applying them.`;
+    else if (e.reach === "signed-in") text2 = `In my Supabase project, any signed-in user can read every file in the storage bucket ${b}${at}, which has ${what(e)}. Change the SELECT policy on storage.objects for this bucket so each user reads only files in their own folder (for example (storage.foldername(name))[1] = (select auth.uid())::text). Show me the migration before applying it.`;
+    else text2 = `In my Supabase project, Data Map couldn't tell who can read the storage bucket ${b}${at}, which has ${what(e)}. Check whether the bucket is public and list every policy on storage.objects that applies to it, then tell me in plain words who can download its files. Don't change anything until you've shown me what you found.`;
   } else if (e.platform === "firebase") {
     const p = safePathName(e.name);
     const file = e.at?.file && /rules/.test(e.at.file) ? safePathName(e.at.file) : e.kind === "rtdb-path" ? "database.rules.json" : e.kind === "storage-path" ? "storage.rules" : "firestore.rules";
     const at2 = e.at?.file && !/rules/.test(e.at.file) ? ` (Data Map found it in ${safePathName(e.at.file)})` : "";
     const owner = e.kind === "rtdb-path" ? `".read": "auth != null && auth.uid === $uid" under a $uid key` : e.kind === "storage-path" ? "allow read: if request.auth != null && request.auth.uid == userId, with the user's id as a folder in the path" : "allow read: if request.auth != null && request.auth.uid == userId (or == resource.data.ownerId, with the field that holds the owner's id)";
-    if (e.reach === "anyone") text = `In my Firebase project, ${file}${at2} lets anyone read ${p}, which has ${what(e)}. Change the read rule so only the owner can read their own data: ${owner}. Keep anything that must be public in a separate collection without personal fields. Show me the new rules and how to test them in the Firebase emulator before deploying.`;
-    else if (e.reach === "signed-in") text = `In my Firebase project, ${file}${at2} lets any signed-in user read ${p}, which has ${what(e)}. Anyone can sign up, so this is close to public. Change the read rule so only the owner can read their own data: ${owner}. Show me the new rules and how to test them in the Firebase emulator before deploying.`;
-    else text = `In my Firebase project, Data Map couldn't tell who can read ${p}${at2}, which has ${what(e)}. Find the rules that apply to it (${file}, or the Firebase console if the file isn't in the project) and tell me in plain words who can read it. Don't change anything until you've shown me what you found.`;
+    if (e.reach === "anyone") text2 = `In my Firebase project, ${file}${at2} lets anyone read ${p}, which has ${what(e)}. Change the read rule so only the owner can read their own data: ${owner}. Keep anything that must be public in a separate collection without personal fields. Show me the new rules and how to test them in the Firebase emulator before deploying.`;
+    else if (e.reach === "signed-in") text2 = `In my Firebase project, ${file}${at2} lets any signed-in user read ${p}, which has ${what(e)}. Anyone can sign up, so this is close to public. Change the read rule so only the owner can read their own data: ${owner}. Show me the new rules and how to test them in the Firebase emulator before deploying.`;
+    else text2 = `In my Firebase project, Data Map couldn't tell who can read ${p}${at2}, which has ${what(e)}. Find the rules that apply to it (${file}, or the Firebase console if the file isn't in the project) and tell me in plain words who can read it. Don't change anything until you've shown me what you found.`;
   }
-  if (!text) return null;
-  const clean = stripUnsafe(text);
+  if (!text2) return null;
+  const clean = stripUnsafe(text2);
   if (lintPrompt(clean).length) return null;
   return clean;
 }
@@ -23251,6 +23474,8 @@ function headline(result) {
     lines.push(sentence);
   }
   const narrow = personal.filter((e) => e.reach === "owner" || e.reach === "service-role").length;
+  const checked = personal.filter((e) => e.reach === "members").length;
+  if (checked) lines.push(`${checked} can be read only by signed-in users who pass a check in the files, such as a role or a team.`);
   if (narrow) lines.push(`${narrow} ${narrow === 1 ? "is" : "are"} limited to the owner or the service role in the files.`);
   return lines;
 }
@@ -23299,6 +23524,7 @@ function cantSee(result) {
   const out = [];
   out.push("Every data label is a guess from a column or folder name. Data Map never reads a value.");
   out.push(result.live ? "Rules changed in the dashboard show up only for the tables live mode asked about." : "Rules changed in the Supabase or Firebase dashboard aren't in your files: run live mode on your own project (--live --mine) for Supabase tables.");
+  if (result.entries.some((e) => e.reach === "members")) out.push("Who passes a check: Data Map sees that the rule looks the caller up, not who is on the list or whether someone can add themselves to it.");
   const unread = result.read.unread.filter((u) => u.kind !== "code");
   if (unread.length) out.push(`${unread.length} SQL or rules file${unread.length > 1 ? "s" : ""} couldn't be read (${unread.slice(0, 4).map((u) => `${s(u.path)}: ${u.reason}`).join("; ")}${unread.length > 4 ? "; ..." : ""}). Anything they could change is shown as unknown.`);
   const codeUnread = result.read.unread.filter((u) => u.kind === "code").length;
@@ -23306,7 +23532,7 @@ function cantSee(result) {
   if (result.read.capped) out.push(`Stopped at a limit (${s(result.read.capped)}): not every file was read.`);
   for (const n of result.notes) {
     const where2 = (n.where ?? []).slice(0, 3).map((w) => `${s(w.file)}${w.line ? `:${w.line}` : ""}`).join(", ");
-    const text = {
+    const text2 = {
       "sql-unparsed": `${n.count} SQL statement${n.count > 1 ? "s" : ""} couldn't be parsed (${where2}). Tables they name are shown as unknown.`,
       "sql-unmodelled": `${n.count} SQL statement${n.count > 1 ? "s" : ""} could change access in ways Data Map doesn't model (${where2}). Tables they could touch are shown as unknown.`,
       "code-unparsed": `${n.count} code file${n.count > 1 ? "s" : ""} couldn't be parsed (${where2}); table names in them weren't collected.`,
@@ -23315,7 +23541,7 @@ function cantSee(result) {
       "bucket-unreadable": `A storage bucket is created from a query Data Map couldn't read (${where2}).`,
       "left-out": [n.temp ? `${n.temp} TEMP table${n.temp > 1 ? "s" : ""} (from one-off scripts; they last one session and the API never serves them)` : "", n.test ? `${n.test} table${n.test > 1 ? "s" : ""} first created in a test folder` : ""].filter(Boolean).join(" and ") + " left out of the map."
     }[n.code];
-    if (text) out.push(text);
+    if (text2) out.push(text2);
   }
   out.push("Tables, buckets and paths named only in code built at run time aren't found.");
   return out;
@@ -23333,8 +23559,8 @@ function deepClean(v) {
   }
   return v;
 }
-function md(text) {
-  return s(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/([\\`*_{}[\]()#+!|~-])/g, "\\$1");
+function md(text2) {
+  return s(text2).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/([\\`*_{}[\]()#+!|~-])/g, "\\$1");
 }
 function toMarkdown(result) {
   const L2 = [];

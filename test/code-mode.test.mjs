@@ -63,9 +63,13 @@ test("hostile SQL: quoted identifiers keep their exact names", async () => {
   assert.ok(t.categories.some((c) => c.category === "payment"));
 });
 
-test("hostile SQL: Row Level Security switched on in a DO block is unknown, never closed", async () => {
+test("hostile SQL: Row Level Security switched on by a DO block counts only when the block always runs it", async () => {
   const r = await mapDir(path.join(FIXTURES, "hostile"));
-  assert.equal(find(r, "passports").reach, "unknown");
+  assert.equal(find(r, "passports").reach, "service-role", "the block has one statement, with nothing to decide");
+  for (const block of ["if exists (select 1 from pg_tables where tablename = 't') then execute 'alter table t enable row level security'; end if;", "execute 'alter table t enable row level security'; exception when others then null;", "perform set_config('a', 'b', false); execute 'alter table t enable row level security';"]) {
+    const m = await mapTree({ "supabase/migrations/1_a.sql": `create table t (id uuid, email text); do $$ begin ${block} end $$;` });
+    assert.ok(["anyone", "unknown"].includes(find(m, "t").reach), block);
+  }
   assert.equal(find(r, "payroll").reach, "members", "a check on another table: never closed, and never the owner's rows");
 });
 
@@ -185,7 +189,7 @@ test("unknown is never shown as closed: a view whose SQL files weren't all read"
 test("unknown is never shown as closed: a security_invoker view follows its table's doubts", async () => {
   const r = await mapTree({
     "supabase/migrations/1_a.sql": `create table t (id uuid, email text);
-      do $$ begin alter table t enable row level security; end $$;
+      do $$ begin if now() > '2025-01-01' then alter table t enable row level security; end if; end $$;
       create view v with (security_invoker = true) as select id, email from t;`,
   });
   assert.equal(find(r, "t").reach, "unknown");

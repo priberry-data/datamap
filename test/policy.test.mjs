@@ -3,6 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { anyOf, allOf, REACH_ORDER } from "../src/reach.mjs";
 import { executeTemplate, dynamicEffect, doBlockMayChangeAccess } from "../src/dynamic.mjs";
+import { unroll } from "../src/unroll.mjs";
+import { parseSqlFile } from "../src/rolelock.mjs";
+import { ensureParser } from "../src/map.mjs";
 import { assertIsolatedHome, mapTree, find } from "./helpers.mjs";
 
 assertIsolatedHome();
@@ -97,9 +100,10 @@ test("the text EXECUTE runs is read only when it is one quoted template", () => 
 });
 
 test("dynamic SQL: what can't let anyone new read a table is set aside, and nothing else", () => {
-  for (const t of ["drop policy if exists %I on public.%I", "drop trigger if exists %I on %I", "create trigger t after insert on public.%I for each row execute function f()", "alter table %I drop constraint %I", "alter table public.%I enable row level security", "alter publication supabase_realtime add table public.%I", "alter function %s set search_path = public", "grant execute on function public.%I(%s) to anon", "grant all on public.%I to service_role", "revoke all on public.%I from anon", "create policy %I on public.%I for insert to authenticated with check (true)", "create policy %I on public.%I as restrictive for all using (x())"])
+  for (const t of ["drop policy if exists %I on public.%I", "drop trigger if exists %I on %I", "create trigger t after insert on public.%I for each row execute function f()", "alter table %I drop constraint %I", "alter publication supabase_realtime add table public.%I", "alter function %s set search_path = public", "grant execute on function public.%I(%s) to anon", "grant all on public.%I to service_role", "revoke all on public.%I from anon", "create policy %I on public.%I for insert to authenticated with check (true)", "create policy %I on public.%I as restrictive for all using (x())"])
     assert.equal(dynamicEffect(t), null, t);
   for (const t of ["grant select on public.%I to anon", "grant select, insert on table public.%I to anon, authenticated", "grant all on %I to authenticated"]) assert.deepEqual(dynamicEffect(t), { grant: true }, t);
+  for (const t of ["alter table public.%I enable row level security", "alter table %I force row level security"]) assert.deepEqual(dynamicEffect(t), { rls: true }, t);
   for (const t of ["create policy p on public.notes for select using (%s)".replace("%s", "true"), "alter table public.notes disable row level security", "grant select (%s) on public.notes to anon"]) assert.deepEqual(dynamicEffect(t), { table: "notes" }, t);
   assert.deepEqual(dynamicEffect("create policy %I on %I for insert with check (true); create policy a on b for select using (true)"), { table: "b" });
   for (const t of [null, "", "%s", "alter table %I %s", "alter table %I disable row level security", "alter table %I no force row level security", "create policy %I on %I for select using (true)", "create policy %I on %I using (true)", "alter policy %I on %I to anon", "alter policy %I on %I using (true)", "grant %s on public.%I to anon", "create view %I as select * from t", "alter table %I drop constraint %I; alter table %I disable row level security", "alter table %I owner to anon", "grant anon to %I", "alter table public.notes %s"])
@@ -111,4 +115,44 @@ test("a DO block is set aside only when nothing in it could be about access", ()
     assert.equal(doBlockMayChangeAccess(t), false, t);
   for (const t of ["do $$ begin alter table t enable row level security; end $$", "do $$ begin create policy a on t using (true); end $$", "do $$ begin drop policy a on t; end $$", "do $$ begin perform open_up('t'); end $$", "do $$ begin execute x; end $$", "do $$ begin x := public.open_up('t'); end $$", "do $$ begin grant select on t to anon; end $$", "do $$ begin alter table t rename to u; end $$", "do $$ begin create view v as select * from t; end $$"])
     assert.equal(doBlockMayChangeAccess(t), true, t);
+});
+
+test("a DO block that loops over a list written in it is expanded into the statements it runs", async () => {
+  await ensureParser();
+  const run = (body, declare = "") => unroll(parseSqlFile("a.sql", `do $$ declare t text; r record; ${declare} begin ${body} end $$;`).statements[0])?.map((x) => x.text) ?? null;
+  const T = "alter table public.%I enable row level security";
+  const both = ["alter table public.a enable row level security", 'alter table public."B c" enable row level security'];
+  assert.deepEqual(run(`foreach t in array array['a', 'B c'] loop execute format('${T}', t); end loop;`), both);
+  assert.deepEqual(run(`foreach t in array names loop execute format('${T}', t); end loop;`, "names text[] := array['a', 'B c'];"), both);
+  assert.deepEqual(run(`for r in select * from (values ('a', 1), ('B c', 2)) as s(name, n) loop execute format('${T}', r.name); end loop;`), both);
+  assert.deepEqual(run(`for t in select unnest(array['a', 'B c']) loop execute format('${T}', t); end loop;`), both);
+  assert.deepEqual(run(`for r in select x.name as k from (values ('a'), ('B c')) as x(name) loop execute 'alter table public.' || quote_ident(r.k) || ' enable row level security'; end loop;`), both);
+  assert.deepEqual(run("foreach t in array array['a', 'b'] loop if t = 'b' then execute format('drop policy %1$I on %1$I', t); else raise notice 'skip %', t; end if; end loop;"), ["drop policy b on b"]);
+  assert.deepEqual(run("t := 'a' || '_x'; execute format('comment on table %I is %L', t, 'it''s 100%');"), ["comment on table a_x is 'it''s 100%'"]);
+  for (const no of ["for t in select tablename from pg_tables loop execute format('drop table %I', t); end loop;", "execute t;", "execute format('drop table %I', t);", "perform f();", "foreach t in array array['a'] loop drop policy t on t; end loop;", "execute format('drop table %I', current_user);", "execute format('drop %s %I', 'table');", "foreach t in array array['a', null] loop execute format('drop table %I', t); end loop;", "execute 'do $x$ begin end $x$';", "select f();", "begin execute 'drop table a'; exception when others then null; end;", "while true loop execute 'drop table a'; end loop;"])
+    assert.equal(run(no), null, no);
+});
+
+test("a view is as narrow as its own query, and a join that keeps unmatched rows doesn't count", async () => {
+  const view = async (q) => find(await mapTree({ "supabase/migrations/1_a.sql": `${BASE} create view public.v as ${q};` }), "v").reach;
+  assert.equal(await view("select id, role from profiles where id = auth.uid()"), "members");
+  assert.equal(await view("select p.id, r.role from profiles p left join user_roles r on r.user_id = p.id where p.id = auth.uid()"), "members");
+  assert.equal(await view("select p.id, r.role from profiles p left join user_roles r on r.user_id = auth.uid()"), "anyone");
+  assert.equal(await view("select id, role from profiles where role = 'x'"), "anyone");
+  assert.equal(await view("select id, role from profiles where coalesce(auth.uid(), id) = id"), "unknown");
+  assert.equal(await view("select id, role from profiles where id = auth.uid() union all select id, role from profiles"), "anyone");
+});
+
+test("Row Level Security switched on by a loop Data Map can't follow: a table is no longer called open", async () => {
+  const r = await mapTree({ "supabase/migrations/1_a.sql": "create table t (id uuid, email text); do $$ declare n text; begin for n in select tablename from pg_tables where tablename like 't%' and random() > 0.1 loop execute format('alter table %I enable row level security', n); end loop; end $$;" });
+  assert.equal(find(r, "t").reach, "unknown");
+});
+
+test("doubt is added to a warning, not used to take it back", async () => {
+  const r = await mapTree({ "supabase/migrations/1_a.sql": "create table t (id uuid, email text, live boolean); alter table t enable row level security; create policy p on t for select to authenticated using (true); do $$ begin execute (select x from y); end $$;" });
+  assert.equal(find(r, "t").reach, "signed-in");
+  assert.ok(find(r, "t").why.some((w) => /couldn't model/.test(w)));
+  const some = find(await mapTree({ "supabase/migrations/1_a.sql": "create table t (id uuid, email text, live boolean); alter table t enable row level security; create policy p on t for select using (live = true);" }), "t");
+  assert.equal(some.reach, "unknown");
+  assert.ok(some.why.some((w) => /anyone, to the rows that match its condition/.test(w)), some.why.join("; "));
 });

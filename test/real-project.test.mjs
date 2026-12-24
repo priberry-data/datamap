@@ -76,25 +76,36 @@ end $$;`,
   assert.equal(find(r, "articles").reach, "unknown", "the named table stays unknown");
 });
 
-test("dynamic SQL whose target is itself a placeholder still makes every table unknown", async () => {
+test("a grant to a table named only at run time matters where a migration took the rights away", async () => {
   const r = await mapTree({
-    "supabase/migrations/1_a.sql": OWNER_TABLE,
+    "supabase/migrations/1_a.sql": OWNER_TABLE + "\ncreate table taken (id uuid, email text); revoke all on taken from anon, authenticated;",
     "supabase/migrations/2_b.sql": `do $$
-declare tbl text := 'member_notes';
+declare tbl text := current_setting('app.table');
 begin
   execute format('grant select on %I to anon', tbl);
 end $$;`,
   });
-  assert.equal(find(r, "member_notes").reach, "unknown");
+  assert.equal(find(r, "member_notes").reach, "owner", "every new table has this right already; the policy still decides");
+  assert.equal(find(r, "taken").reach, "unknown");
 });
 
 test("dynamic SQL that isn't a grant or revoke still makes every table unknown", async () => {
   const r = await mapTree({
     "supabase/migrations/1_a.sql": OWNER_TABLE,
-    "supabase/migrations/2_b.sql": `do $$ declare tbl text := 'member_notes';
+    "supabase/migrations/2_b.sql": `do $$ declare tbl text := current_setting('app.table');
 begin execute format('alter table %I disable row level security', tbl); end $$;`,
   });
   assert.equal(find(r, "member_notes").reach, "unknown");
+});
+
+test("the same blocks with the table's name written in them are worked out exactly", async () => {
+  for (const [sql, want] of [["grant select on %I to anon", "owner"], ["alter table %I disable row level security", "anyone"]]) {
+    const r = await mapTree({
+      "supabase/migrations/1_a.sql": OWNER_TABLE,
+      "supabase/migrations/2_b.sql": `do $$ declare tbl text := 'member_notes'; begin execute format('${sql}', tbl); end $$;`,
+    });
+    assert.equal(find(r, "member_notes").reach, want, sql);
+  }
 });
 
 test("a function defined inside a DO block doesn't make tables unknown", async () => {

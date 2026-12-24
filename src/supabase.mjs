@@ -6,8 +6,9 @@
 // one, a statement inside a DO block or other conditional code, a statement Rolelock couldn't model or that a real
 // `supabase db push` would reject, or a SQL file that couldn't be read at all.
 import { buildModel, hasPrivilege, literal, strings, rangeVarName, walk, sortMigrations, isMigrationName, compareBytes } from "./rolelock.mjs";
-import { anyOf } from "./reach.mjs";
-import { classify } from "./policy.mjs";
+import { anyOf, allOf } from "./reach.mjs";
+import { classify, viewRows, viewAsks, opensSomeRows } from "./policy.mjs";
+import { unroll } from "./unroll.mjs";
 import { dynamicEffect, executeTemplate, doBlockMayChangeAccess } from "./dynamic.mjs";
 
 const where = (p) => (p && p.file ? { file: p.file, line: p.line || null } : null);
@@ -71,7 +72,8 @@ function policyReach(policies, { anonSelect, authSelect, bucket = null, proof = 
       notes.push("conditional-policy");
     }
     if (cls === "service-role") continue;
-    evidence.push({ policy: p.name, at: where(p.where), reads: cls });
+    const some = cls === "unknown" && opensSomeRows(p.using, { ...proof, bucket });
+    evidence.push({ policy: p.name, at: where(p.where), reads: cls, ...(some ? { some: forAnon ? "anyone" : "signed-in" } : {}) });
     if (forAnon) levels.push(cls === "anyone" ? "anyone" : cls === "unknown" ? "unknown" : null);
     if (forAuth) levels.push(cls === "anyone" || cls === "signed-in" ? "signed-in" : cls);
   }
@@ -93,6 +95,9 @@ function canSelect(rel, role) {
 function relationReach(model, rel, ctx) {
   const r = relationReachInner(model, rel, ctx);
   const uncertain = uncertaintyFor(model, rel, ctx);
+  if (r.level === "anyone" && r.rlsOff && model.unknownEffects.some((u) => u.rls)) return { ...r, level: "unknown", why: [...r.why, "a loop Data Map couldn't follow switches Row Level Security on for some tables, and this may be one"] };
+  // "Anyone" and "any signed-in user" are warnings: doubt doesn't take them back, it is said next to them.
+  if (r.level === "signed-in") return uncertain.length ? { ...r, why: [...r.why, ...uncertain] } : r;
   if (uncertain.length && r.level !== "anyone") return { ...r, level: "unknown", why: [...r.why, ...uncertain] };
   return r;
 }
@@ -123,14 +128,27 @@ function relationReachInner(model, rel, ctx) {
         why.push("the view uses the caller's rights, and Data Map couldn't tell which table's rules apply");
       }
     }
+    const own = level === "service-role" ? null : viewRows(rel, ctx.proof);
+    if (own) {
+      const narrowed = allOf([level, own]);
+      if (narrowed !== level) {
+        level = narrowed;
+        why.push("the view's own query returns only rows it links to the signed-in user");
+      }
+    }
+    if (!own && (level === "anyone" || level === "signed-in") && viewAsks(rel, ctx.proof)) {
+      level = "unknown";
+      why.push("the view's own query asks who the caller is in a way Data Map can't work out");
+    }
     if (rel.where?.conditional || rel.where?.via) level = "unknown";
-    return { level, why, evidence, viaRls: null };
+    return { level, why, evidence };
   }
   if (!anon.granted && !auth.granted) {
     level = "service-role";
   } else if (!rel.rls.enabled) {
     level = anon.granted ? "anyone" : "signed-in";
     why.push("Row Level Security is off");
+    return { level, why, evidence, rlsOff: true };
   } else {
     if (rel.rls.where) evidence.push({ rls: "on", at: where(rel.rls.where) });
     const pr = policyReach([...rel.policies.values()], { anonSelect: anon.granted, authSelect: auth.granted, proof: ctx.proof });
@@ -140,7 +158,7 @@ function relationReachInner(model, rel, ctx) {
     else {
       why.push("Row Level Security is on; read by its SELECT policies");
       const words = { anyone: "every row, for anyone", "signed-in": "every row, for any signed-in user", members: "signed-in users who pass its check", owner: "each user's own rows", unknown: "rows Data Map can't work out" };
-      for (const p of pr.evidence.slice(0, 3)) why.push(`policy "${String(p.policy).slice(0, 80)}" lets in ${words[p.reads] ?? "unknown rows"}`);
+      for (const p of pr.evidence.slice(0, 3)) why.push(`policy "${String(p.policy).slice(0, 80)}" lets in ${p.some ? `${p.some === "anyone" ? "anyone" : "any signed-in user"}, to the rows that match its condition` : words[p.reads] ?? "unknown rows"}`);
     }
     if (pr.restrictive.length && (level === "anyone" || level === "signed-in")) {
       level = "unknown";
@@ -164,13 +182,15 @@ const namesIt = (text, name) => {
   return false;
 };
 
+// Could be about any table at all.
+const anyTable = (u) => u.table == null && !u.grant && !u.rls;
 const rightsTaken = (rel) => !canSelect(rel, "anon").granted || !canSelect(rel, "authenticated").granted;
 
 // What could have changed this relation without Data Map seeing it.
 function uncertaintyFor(model, rel, ctx) {
   const out = [];
   const name = rel.name;
-  if (model.unknownEffects.some((u) => (u.table == null && !u.grant) || u.table === name || (u.grant && rightsTaken(rel)))) out.push("a statement Data Map couldn't model may change it");
+  if (model.unknownEffects.some((u) => anyTable(u) || u.table === name || (u.grant && rightsTaken(rel)))) out.push("a statement Data Map couldn't model may change it");
   if (model.wouldErrors.some((w) => w.object === name || w.object === rel.key)) out.push("a statement about it would fail on `supabase db push`");
   if (ctx.unreadSql.length) out.push(`${ctx.unreadSql.length} SQL file${ctx.unreadSql.length > 1 ? "s" : ""} couldn't be read`);
   if (ctx.unparsedTexts.some((t) => namesIt(t, name))) out.push("a SQL statement that names it couldn't be parsed");
@@ -278,7 +298,8 @@ export function tempOnlyTables(parsedFiles) {
   return new Set([...temp].filter((n) => !normal.has(n)));
 }
 
-export function supabaseFromCode(parsedFiles, { unreadSql = [], texts = new Map() } = {}) {
+export function supabaseFromCode(files, { unreadSql = [], texts = new Map() } = {}) {
+  const parsedFiles = files.map((p) => (p.statements.some((st) => st.kind === "DoStmt") ? { ...p, statements: p.statements.flatMap((st) => (st.kind === "DoStmt" ? unroll(st) ?? [st] : [st])) } : p));
   const fullModel = buildModel(parsedFiles);
   const model = { ...fullModel, unknownEffects: fullModel.unknownEffects.map((u) => scopeUnknownEffect(u, texts)).filter(Boolean) };
   const unparsedTexts = [];
@@ -294,7 +315,7 @@ export function supabaseFromCode(parsedFiles, { unreadSql = [], texts = new Map(
   const ctx = { unreadSql, unparsedTexts, doTexts, looseTexts };
   // A policy that calls a function is only as good as Data Map's copy of that function: it must come from a migration
   // that always runs, and nothing unread may have replaced it.
-  const blind = unreadSql.length > 0 || model.unknownEffects.some((u) => u.table == null && !u.grant);
+  const blind = unreadSql.length > 0 || model.unknownEffects.some(anyTable);
   const named = (texts, f) => texts.some((t) => namesIt(t, f.name));
   ctx.proof = {
     model,
@@ -343,7 +364,7 @@ export function supabaseFromCode(parsedFiles, { unreadSql = [], texts = new Map(
       why.push(pr.level == null ? "the bucket is private and no SELECT policy on storage.objects lets anon or authenticated read it" : "the bucket is private; read by the SELECT policies on storage.objects");
     }
     const unc = [];
-    if (model.unknownEffects.some((u) => (u.table == null && !u.grant) || u.table === "objects")) unc.push("a statement Data Map couldn't model may change the storage policies");
+    if (model.unknownEffects.some((u) => anyTable(u) || u.table === "objects")) unc.push("a statement Data Map couldn't model may change the storage policies");
     if (unreadSql.length) unc.push(`${unreadSql.length} SQL file${unreadSql.length > 1 ? "s" : ""} couldn't be read`);
     if (unc.length && level !== "anyone") {
       level = "unknown";

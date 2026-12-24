@@ -53,6 +53,8 @@ export function headline(result) {
     lines.push(sentence);
   }
   const narrow = personal.filter((e) => e.reach === "owner" || e.reach === "service-role").length;
+  const checked = personal.filter((e) => e.reach === "members").length;
+  if (checked) lines.push(`${checked} can be read only by signed-in users who pass a check in the files, such as a role or a team.`);
   if (narrow) lines.push(`${narrow} ${narrow === 1 ? "is" : "are"} limited to the owner or the service role in the files.`);
   return lines;
 }
@@ -105,6 +107,7 @@ export function cantSee(result) {
   const out = [];
   out.push("Every data label is a guess from a column or folder name. Data Map never reads a value.");
   out.push(result.live ? "Rules changed in the dashboard show up only for the tables live mode asked about." : "Rules changed in the Supabase or Firebase dashboard aren't in your files: run live mode on your own project (--live --mine) for Supabase tables.");
+  if (result.entries.some((e) => e.reach === "members")) out.push("Who passes a check: Data Map sees that the rule looks the caller up, not who is on the list or whether someone can add themselves to it.");
   const unread = result.read.unread.filter((u) => u.kind !== "code");
   if (unread.length) out.push(`${unread.length} SQL or rules file${unread.length > 1 ? "s" : ""} couldn't be read (${unread.slice(0, 4).map((u) => `${s(u.path)}: ${u.reason}`).join("; ")}${unread.length > 4 ? "; ..." : ""}). Anything they could change is shown as unknown.`);
   const codeUnread = result.read.unread.filter((u) => u.kind === "code").length;

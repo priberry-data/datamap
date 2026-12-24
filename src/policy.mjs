@@ -10,6 +10,23 @@ import { parseExpression, isCallerId, literal, strings, rangeVarName, walk, func
 import { anyOf, allOf } from "./reach.mjs";
 
 const MAX_DEPTH = 40;
+// Who a view's own query returns rows to, or null when it doesn't narrow them. auth.uid() inside a view is still the
+// caller's id, whoever owns the view.
+export const viewRows = (view, ctx) => rowsFor(view.query?.SelectStmt, ctx, {}, 0);
+// Does the view's query depend on the caller, or on a function of the app's own, in a way that isn't worked out above?
+export function viewAsks(view, ctx) {
+  let hit = false;
+  walk(view.query?.SelectStmt?.whereClause, (t, n) => {
+    if (t !== "FuncCall") return !hit;
+    const p = strings(n.funcname);
+    if (p[0] === "auth" || [...ctx.model.functions.values()].some((f) => f.name === p.at(-1))) hit = true;
+    return !hit;
+  }, 20000);
+  return hit;
+}
+// A policy on the row alone: the rows it matches are open to everyone it covers.
+export const opensSomeRows = (node, ctx) => classify(node, { ...ctx, rows: true }) === "anyone";
+
 const NARROW = new Set(["signed-in", "members", "owner", "service-role"]);
 const uncast = (n) => { let x = n; for (let i = 0; i < 8 && x?.TypeCast; i++) x = x.TypeCast.arg; return x; };
 const lit = (n) => literal(n) ?? literal(uncast(n));
@@ -76,20 +93,21 @@ const isParam = (node, env) => {
 };
 const isColumn = (node, env) => fields(node) != null && !isParam(node, env);
 
-// The tables of a FROM list and the conditions of its inner joins, or null for anything but plain tables.
+// The tables of a FROM list (null for a subquery or function) and the join conditions every row must meet: those of
+// inner joins, but not of an outer join, which keeps rows that don't match.
 function readFrom(list) {
   const tables = [], conds = [];
-  const visit = (n, depth) => {
+  const visit = (n, depth, must) => {
     if (depth > 12) return false;
     if (n.RangeVar) { tables.push(rangeVarName(n.RangeVar)); return true; }
+    if (n.RangeSubselect || n.RangeFunction) { tables.push(null); return true; }
     const j = n.JoinExpr;
-    if (j && j.jointype === "JOIN_INNER" && !j.isNatural) {
-      if (j.quals) conds.push(j.quals);
-      return visit(j.larg, depth + 1) && visit(j.rarg, depth + 1);
-    }
-    return false;
+    if (!j || j.isNatural) return false;
+    const type = j.jointype ?? "JOIN_INNER";
+    if (type === "JOIN_INNER" && j.quals && must) conds.push(j.quals);
+    return visit(j.larg, depth + 1, must && (type === "JOIN_INNER" || type === "JOIN_LEFT")) && visit(j.rarg, depth + 1, must && (type === "JOIN_INNER" || type === "JOIN_RIGHT"));
   };
-  return (list ?? []).every((n) => visit(n, 0)) && tables.length ? { tables, conds } : null;
+  return (list ?? []).every((n) => visit(n, 0, true)) && tables.length ? { tables, conds } : null;
 }
 const conjuncts = (n, out = []) => {
   if (n?.BoolExpr?.boolop === "AND_EXPR") for (const a of n.BoolExpr.args ?? []) conjuncts(a, out);

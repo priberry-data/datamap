@@ -1,6 +1,6 @@
 {
   "name": "@priberry/datamap",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "What personal data your Supabase or Firebase app holds, where, and who can read it. Reads files; never runs code or reads values.",
   "type": "module",
   "bin": {

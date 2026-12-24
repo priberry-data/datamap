@@ -11,7 +11,6 @@ const HARMLESS = [
   re(String.raw`create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s${REST}`),
   re(String.raw`alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}\s+drop\s+constraint\s+(?:if\s+exists\s+)?${NAME}(?:\s+cascade)?`),
   re(String.raw`alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}\s+add\s+constraint\s+${NAME}\s+(?:check|unique|foreign\s+key|primary\s+key)\b${REST}`),
-  re(String.raw`alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}\s+(?:enable|force)\s+row\s+level\s+security`),
   re(String.raw`alter\s+publication\s+${NAME}\s+(?:add|drop)\s+table\s+${NAME}`),
   re(String.raw`(?:alter|drop)\s+(?:function|procedure|routine)\s[\s\S]*`),
   re(String.raw`(?:grant|revoke)\s[^;]*?\son\s+(?:all\s+)?(?:function|functions|procedure|procedures|routine|routines)\s[\s\S]*`),
@@ -26,6 +25,8 @@ const HARMLESS = [
 ];
 // Rights every new table already has on Supabase: these change something only where a migration took them away.
 const GRANT = re(String.raw`grant\s+(?:all(?:\s+privileges)?|[a-z,\s]+?)${ON}${NAME}\s+to\s+(?:(?:anon|authenticated|service_role|postgres)\s*,?\s*)+`);
+// It can only narrow access, but a table it covers isn't open to everyone after all.
+const RLS_ON = re(String.raw`alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}\s+(?:enable|force)\s+row\s+level\s+security`);
 const LITERAL_TABLE = [
   /^(?:alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?)(?:public\.)?("?)([a-z_][\w$]*)\1(?=\s)(?!\.)/is,
   new RegExp(String.raw`^(?:create|alter)\s+policy\s+${NAME}${ON}(?:public\.)?("?)([a-z_][\w$]*)\1(?=\s)`, "is"),
@@ -60,7 +61,7 @@ export function executeTemplate(text) {
 }
 
 // -> null (can't widen who reads anything), { table } (only that table), { grant: true } (only tables whose rights
-// were taken away) or undefined (could be anything).
+// were taken away), { rls: true } (switches Row Level Security on for tables it doesn't name) or undefined (could be anything).
 export function dynamicEffect(template) {
   if (template == null || /--|\/\*/.test(template)) return undefined;
   const parts = template.split(";").map((p) => p.trim()).filter(Boolean);
@@ -68,14 +69,14 @@ export function dynamicEffect(template) {
   const found = parts.map((p) => {
     if (HARMLESS.some((r) => r.test(p))) return null;
     if (GRANT.test(p)) return { grant: true };
+    if (RLS_ON.test(p)) return { rls: true };
     for (const r of LITERAL_TABLE) { const m = r.exec(p); if (m && !/%s/.test(p.replace(/^grant\s+select\s*\(\s*%s\s*\)/i, ""))) return { table: m[2].toLowerCase() }; }
     return undefined;
   });
   if (found.includes(undefined)) return undefined;
   const rest = found.filter(Boolean);
   if (!rest.length) return null;
-  const tables = new Set(rest.map((r) => r.table));
-  return tables.size === 1 ? rest[0] : undefined;
+  return new Set(rest.map((r) => JSON.stringify(r))).size === 1 ? rest[0] : undefined;
 }
 
 // A DO block that says nothing about policies, rights, Row Level Security, views or other code can't change who reads

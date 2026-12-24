@@ -1,6 +1,6 @@
 # Data Map threat model
 
-_22 Dec 2026, version 0.1.0. Data Map reuses Rolelock's parser and migration model, so Rolelock's
+_25 Dec 2026, version 0.2.0. Data Map reuses Rolelock's parser and migration model, so Rolelock's
 THREAT-MODEL (https://github.com/priberry-data/rolelock, docs/THREAT-MODEL.md) covers the SQL parsing itself: the parser bytes' SHA-256 check,
 parse limits, and messages that never echo source text. This file covers what Data Map adds._
 
@@ -18,15 +18,18 @@ parse limits, and messages that never echo source text. This file covers what Da
 
 **T1. A wrong narrow answer (D5).** The worst failure is saying "only the owner" or "only the service role" about
 a table anyone can read. Stops: "unknown" is the default for every case Data Map can't prove (a policy expression
-outside the small grammar it knows, a restrictive policy over a permissive one, a statement in a `DO` block or
-other conditional code, a statement Rolelock doesn't model or that would fail on `supabase db push`, a statement
+outside the small grammar it knows, a function it doesn't have exactly one always-run definition of, a restrictive
+policy over a permissive one, a statement in a `DO` block it can't expand or other conditional code, a statement Rolelock doesn't model or that would fail on `supabase db push`, a statement
 that doesn't parse and names the table, an unreadable or oversized SQL file, a schema the API may not serve, a
 table known only from code or types, a Firebase rules file that didn't parse completely, an access change in a SQL
-file the Supabase CLI doesn't apply, the caller's id compared with anything but a plain column). Column grants
+file the Supabase CLI doesn't apply, the caller's id compared with an expression). Column grants
 count as access to the table. In Firebase rules every match that covers a path counts, wildcards included. There is
 no "closed" answer. Tests: `unknown is never shown as closed` (14 cases). The first eight were written after the
 code and checked to fail with their guard removed; the column-grant case and the five from the review (wildcards,
-views, loose SQL, owner match) were written first and failed before the fix.
+views, loose SQL, owner match) were written first and failed before the fix. Version 0.2.0 reads more policies, so its
+answers were also checked with a different method: the migrations of 108 public apps were run in a real Postgres with
+made-up rows, and each table was read as a visitor and as a stranger who had just signed up. None of the tables Data Map
+called owner, check or service-role only gave the stranger a row.
 
 **T2. Hostile SQL hides or fakes Row Level Security.** `enable row level security` inside a `--` or nested `/* */`
 comment, quoted identifiers, policies that are always true in other spellings (`'t'::boolean`, `... or true`).

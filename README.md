@@ -24,12 +24,13 @@ For each table, view, bucket, collection and rules path:
   (in Latin letters), Spanish and Portuguese count too: `naam`, `janm_tithi`, `telefono`, `direccion`, `senha`.
   Every label is a **guess**, with a confidence: high, medium or low. Only high and medium count as personal data
   in the summary.
-- **Who can read it**, one of five answers:
+- **Who can read it**, one of six answers:
 
   | Answer | Means |
   |---|---|
   | anyone with the public key | the anon key in your app is enough (for Firebase: anyone with the app's config) |
   | any signed-in user | anyone who signs up can read every row |
+  | signed-in users who pass a check | the rules look the caller up first: a role, a team, a list |
   | only the row's owner | each user reads their own rows |
   | only the service role | no rule lets the browser in (for Firebase: only your servers' admin SDK) |
   | unknown | Data Map couldn't prove any of the above |
@@ -116,11 +117,17 @@ DATAMAP_SUPABASE_KEY=<your anon or publishable key> \
   flagged; a column called `email` may be empty.
 - **The dashboard.** Policies and buckets made in the Supabase or Firebase dashboard aren't in your files. Live
   mode catches open Supabase tables; it doesn't read policies or buckets.
-- **Code built at run time**: a table name made from a variable, SQL inside `EXECUTE`, and anything Rolelock's model
-  doesn't cover. Statements inside `DO` blocks, statements that don't parse, and SQL files that can't be read make
-  what they could change "unknown".
-- **Policies it can't read.** Data Map knows `true`, `false`, `auth.uid() = <column>`, `auth.uid() is not null`,
-  `auth.role() = 'authenticated'` and `bucket_id = '<name>'`, joined with AND and OR. Anything else is "unknown".
+- **Code built at run time**: a table name made from a variable, or SQL inside `EXECUTE`. A `DO` block that only loops
+  over a list written in it is worked out exactly. Dynamic SQL that can't let anyone new in (a trigger, a constraint, a
+  dropped policy) is set aside. Anything else makes what it could change "unknown", and so do statements that don't
+  parse and SQL files that can't be read.
+- **Policies it can't read.** Data Map knows `true`, `false`, `auth.uid()`, `auth.role()`, `auth.email()` and
+  `auth.jwt()` compared with a column or a fixed value, `bucket_id = '<name>'`, `EXISTS` and `IN` over a table that is
+  searched by the caller's id, and functions in your migrations that do one of those (`has_role(auth.uid(), 'admin')`),
+  joined with AND and OR. Anything else is "unknown".
+- **Who passes a check.** "Signed-in users who pass a check" means the check is there and a stranger who signs up
+  doesn't pass it by signing up. Data Map doesn't work out who is on the list, or whether someone can add themselves
+  to it: look at who can insert into the table the check reads.
   Firebase rules: `true`, `false`, `request.auth != null`, `request.auth.uid == <path variable or resource.data
   field>`, and functions with no arguments.
 - **Functions.** An owner-rights (`security definer`) database function or an edge function using the secret key can
