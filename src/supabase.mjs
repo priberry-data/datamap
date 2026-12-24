@@ -9,6 +9,7 @@ import { buildModel, hasPrivilege, literal, strings, rangeVarName, walk, sortMig
 import { anyOf, allOf } from "./reach.mjs";
 import { classify, viewRows, viewAsks, opensSomeRows } from "./policy.mjs";
 import { unroll } from "./unroll.mjs";
+import { functionReads } from "./functions.mjs";
 import { dynamicEffect, executeTemplate, doBlockMayChangeAccess } from "./dynamic.mjs";
 
 const where = (p) => (p && p.file ? { file: p.file, line: p.line || null } : null);
@@ -338,6 +339,13 @@ export function supabaseFromCode(files, { unreadSql = [], texts = new Map() } = 
   const tempOnly = tempOnlyTables(parsedFiles);
   // Counted from the files, not from the relations: Rolelock 0.1.2 no longer lists TEMP tables at all.
   const leftOut = { temp: tempOnly.size, test: 0 };
+  // Functions that read a table past its rules. Skipped when the function isn't in a migration that always runs, or when
+  // something Data Map couldn't follow takes rights on functions away: by its name, or by a name built at run time.
+  const doTextsAll = parsedFiles.flatMap((p) => p.statements.filter((st) => st.kind === "DoStmt").map((st) => st.text.toLowerCase()));
+  const locks = [...doTextsAll, ...unparsedTexts, ...looseTexts].filter((t) => /\brevoke\b/.test(t) && /\b(function|routine|procedure)s?\b/.test(t));
+  const viaFunctions = functionReads(model, {
+    doubt: (f) => !f.where?.file || (ctx.applied && !isAppliedPath(f.where.file)) || !!f.where.conditional || locks.some((t) => namesIt(t, f.name) || /%[is1]|\|\|/.test(t) || /\ball\s+(functions|routines)\b/.test(t)),
+  });
   const relations = [];
   for (const rel of [...model.tables.values(), ...model.views.values()]) {
     if (rel.external) continue;
@@ -351,7 +359,7 @@ export function supabaseFromCode(files, { unreadSql = [], texts = new Map() } = 
     } else {
       r = relationReach(model, rel, ctx);
     }
-    relations.push({ kind: rel.kind === "view" ? "view" : "table", schema: rel.schema, name: rel.name, columns, at: where(rel.where), reach: r.level, why: r.why, evidence: r.evidence });
+    relations.push({ kind: rel.kind === "view" ? "view" : "table", schema: rel.schema, name: rel.name, columns, at: where(rel.where), reach: r.level, why: r.why, evidence: r.evidence, viaFunctions: viaFunctions.get(`${rel.schema}\u0000${rel.name}`) ?? [] });
   }
   // Buckets and the policies on storage.objects.
   const objects = [...model.tables.values()].find((t) => t.schema === "storage" && t.name === "objects");

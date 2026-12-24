@@ -3,7 +3,7 @@
 // copied unedited from a Rolelock release; rolelock-src/SOURCE.json says which, with a hash of each file, and
 // `npm run rolelock -- vX.Y.Z` copies a newer one.
 export { initParser, parseSqlFile, parseExpression, tryParse, tryParsePlpgsql, parserReady, PARSER_VERSION } from "./rolelock-src/core/sql/parse.mjs";
-export { buildModel, hasPrivilege } from "./rolelock-src/core/sql/state.mjs";
+export { buildModel, hasPrivilege, canExecute } from "./rolelock-src/core/sql/state.mjs";
 export { isCallerId, literal, strings, rangeVarName, walk, funcNameParts, typeOf } from "./rolelock-src/core/sql/ast.mjs";
 export { sortMigrations, isMigrationName } from "./rolelock-src/core/projects.mjs";
 export { parseTs } from "./rolelock-src/core/ts/parse.mjs";

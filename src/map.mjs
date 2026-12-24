@@ -22,7 +22,7 @@ function mergeCats(list) {
   return [...m.values()].sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category));
 }
 
-function entry({ platform, kind, schema = null, name, columns = [], reach, why = [], at = null, evidence = [], sources = [], tableName = null }) {
+function entry({ platform, kind, schema = null, name, columns = [], reach, why = [], at = null, evidence = [], sources = [], viaFunctions = [], tableName = null }) {
   const cols = columns.map((c) => ({ name: c.name, type: c.type ?? null, categories: classifyColumn(c.name, c.type, tableName ?? name), from: c.from ?? sources }));
   const containerCats = ["bucket", "collection", "rtdb-path", "storage-path"].includes(kind) ? classifyContainerName(name) : [];
   const categories = mergeCats([...cols.flatMap((c) => c.categories), ...containerCats]);
@@ -43,6 +43,7 @@ function entry({ platform, kind, schema = null, name, columns = [], reach, why =
     why,
     at,
     evidence,
+    viaFunctions: viaFunctions.filter((v) => reach !== "anyone" && !(reach === "signed-in" && v.by === "signed-in")),
     sources: [...new Set(sources)].sort(compareBytes),
     live: null,
   };
@@ -72,7 +73,7 @@ export async function buildMap({ files, unread = [], capped = null, dir = "." },
   // Supabase tables and views from SQL, with columns the types and app code add.
   const seen = new Map();
   for (const r of sb.relations) {
-    const e = { platform: "supabase", kind: r.kind, schema: r.schema, name: r.name, columns: r.columns.map((c) => ({ ...c, from: ["migrations"] })), reach: r.reach, why: r.why, at: r.at, evidence: r.evidence, sources: ["migrations"] };
+    const e = { platform: "supabase", kind: r.kind, schema: r.schema, name: r.name, columns: r.columns.map((c) => ({ ...c, from: ["migrations"] })), reach: r.reach, why: r.why, at: r.at, evidence: r.evidence, viaFunctions: r.viaFunctions, sources: ["migrations"] };
     seen.set(`${r.schema}\u0000${r.name}`, e);
   }
   const addCols = (e, cols, src) => {

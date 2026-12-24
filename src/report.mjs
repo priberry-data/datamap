@@ -27,6 +27,16 @@ export function personalColumnNames(e) {
 
 const short = (e) => `${s(e.display)} (${personalColumnNames(e).slice(0, 5).map(s).join(", ")}${personalColumnNames(e).length > 5 ? ", ..." : ""})`;
 
+// Functions that read the table past its rules (src/functions.mjs). Said beside the answer, which stays as it is.
+export function functionLine(e) {
+  const v = e.viaFunctions ?? [];
+  if (!v.length || e.reach === "anyone") return null; // live mode may have found the table open
+  const by = v.some((x) => x.by === "anyone") ? "anyone" : "any signed-in user";
+  const names = [...new Set(v.filter((x) => (by === "anyone") === (x.by === "anyone")).map((x) => `${s(x.function)}()`))];
+  const many = names.length > 1;
+  return `${by} can call ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}, which ${many ? "read" : "reads"} it past these rules and never ${many ? "look" : "looks"} at who is calling. Check what ${many ? "they hand" : "it hands"} back.`;
+}
+
 // The opening sentences, e.g. "7 tables hold personal data. 2 can be read by anyone with the public key: profiles (email, phone), ..."
 export function headline(result) {
   const personal = result.entries.filter((e) => e.personal);
@@ -55,7 +65,9 @@ export function headline(result) {
   const narrow = personal.filter((e) => e.reach === "owner" || e.reach === "service-role").length;
   const checked = personal.filter((e) => e.reach === "members").length;
   if (checked) lines.push(`${checked} can be read only by signed-in users who pass a check in the files, such as a role or a team.`);
+  const via = personal.filter(functionLine).length;
   if (narrow) lines.push(`${narrow} ${narrow === 1 ? "is" : "are"} limited to the owner or the service role in the files.`);
+  if (via) lines.push(`${via} of these ${via === 1 ? "is" : "are"} also read by database functions that outsiders can call and that never look at who is calling: see "also" in the map.`);
   return lines;
 }
 
@@ -83,6 +95,8 @@ export function render(result, { color = false } = {}) {
     for (const h of e.nameHints) L.push(`      name suggests ${CATEGORIES[h.category]} (${confWord(h)})`);
     if (e.live) L.push(d(`      live: ${s(e.live.text)}`));
     for (const w of e.why.slice(0, 4)) L.push(d(`      why: ${s(w)}`));
+    const also = functionLine(e);
+    if (also) L.push(`      also: ${also}`);
   }
   if (result.fixes.length) {
     L.push("");
@@ -172,7 +186,7 @@ export function toMarkdown(result) {
     const cats = e.columns.filter((c) => c.categories.length).map((c) => `${md(c.name)}: ${c.categories.map((x) => `${CATEGORIES[x.category]} (${x.confidence})`).join(", ")}`);
     for (const h of e.nameHints) cats.push(`name suggests ${CATEGORIES[h.category]} (${h.confidence})`);
     const where = e.at?.file ? `${md(e.at.file)}${e.at.line ? `:${e.at.line}` : ""}` : "";
-    L.push(`| ${md(e.display)} | ${KIND_WORD[e.kind][0]} | ${e.reachText}${e.live ? `; live: ${md(e.live.text)}` : ""} | ${cats.join("<br>") || "none found"} | ${e.basis === "code" ? "code" : "code and live project"} | ${where} |`);
+    L.push(`| ${md(e.display)} | ${KIND_WORD[e.kind][0]} | ${e.reachText}${e.live ? `; live: ${md(e.live.text)}` : ""}${functionLine(e) ? `<br>also: ${md(functionLine(e))}` : ""} | ${cats.join("<br>") || "none found"} | ${e.basis === "code" ? "code" : "code and live project"} | ${where} |`);
   }
   if (result.fixes.length) {
     L.push("");
