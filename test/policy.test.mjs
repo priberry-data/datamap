@@ -156,3 +156,14 @@ test("doubt is added to a warning, not used to take it back", async () => {
   assert.equal(some.reach, "unknown");
   assert.ok(some.why.some((w) => /anyone, to the rows that match its condition/.test(w)), some.why.join("; "));
 });
+
+test("a warning is taken back when the doubt is about the policy that opens the table", async () => {
+  const T = "create table t (id uuid, user_id uuid, email text); alter table t enable row level security;";
+  const OPEN = "create policy p on t for select to authenticated using (true);";
+  const DROP = "do $$ declare p record; begin for p in select policyname from pg_policies where tablename = 't' loop execute format('drop policy if exists %I on t', p.policyname); end loop; end $$;";
+  const get = async (files) => find(await mapTree(files), "t").reach;
+  assert.equal(await get({ "supabase/migrations/1_a.sql": T + OPEN + DROP + "create policy own on t for select using (auth.uid() = user_id);" }), "unknown");
+  assert.equal(await get({ "supabase/migrations/1_a.sql": T + "create policy p on t for select using (true);" + DROP }), "unknown");
+  assert.equal(await get({ "supabase/migrations/1_a.sql": T, "docs/old.sql": OPEN }), "unknown");
+  assert.equal(await get({ "schema.sql": T + OPEN }), "signed-in", "no migrations at all: the loose file is the schema");
+});

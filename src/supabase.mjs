@@ -95,9 +95,14 @@ function canSelect(rel, role) {
 function relationReach(model, rel, ctx) {
   const r = relationReachInner(model, rel, ctx);
   const uncertain = uncertaintyFor(model, rel, ctx);
+  const name = rel.name;
   if (r.level === "anyone" && r.rlsOff && model.unknownEffects.some((u) => u.rls)) return { ...r, level: "unknown", why: [...r.why, "a loop Data Map couldn't follow switches Row Level Security on for some tables, and this may be one"] };
-  // "Anyone" and "any signed-in user" are warnings: doubt doesn't take them back, it is said next to them.
-  if (r.level === "signed-in") return uncertain.length ? { ...r, why: [...r.why, ...uncertain] } : r;
+  // "Anyone" and "any signed-in user" are warnings: doubt is said next to them and doesn't take them back, unless it is
+  // about the very policy that opens the table. A block that drops policies found at run time may have dropped it, and
+  // one written only in a SQL file nothing applies may never have existed.
+  const open = r.evidence.filter((x) => x.reads === "anyone" || x.reads === "signed-in");
+  if (open.length && (r.level === "anyone" || r.level === "signed-in") && ctx.doTexts.some((t) => /\bdrop\s+policy\b/.test(t) && namesIt(t, name))) return { ...r, level: "unknown", why: [...r.why, ...uncertain] };
+  if (r.level === "signed-in" && (r.rlsOff ? isAppliedPath(rel.where?.file ?? "") : open.some((x) => isAppliedPath(x.at?.file ?? "")) || !ctx.applied)) return uncertain.length ? { ...r, why: [...r.why, ...uncertain] } : r;
   if (uncertain.length && r.level !== "anyone") return { ...r, level: "unknown", why: [...r.why, ...uncertain] };
   return r;
 }
@@ -312,7 +317,7 @@ export function supabaseFromCode(files, { unreadSql = [], texts = new Map() } = 
   // Statements that change access, from SQL files the Supabase CLI doesn't apply (scripts, seed files, dumps).
   const ACCESS = new Set(["AlterTableStmt", "CreatePolicyStmt", "AlterPolicyStmt", "DropStmt", "GrantStmt", "RenameStmt", "ViewStmt", "AlterOwnerStmt", "DoStmt", "CreateFunctionStmt"]);
   const looseTexts = parsedFiles.filter((p) => !isAppliedPath(p.path)).flatMap((p) => p.statements.filter((st) => ACCESS.has(st.kind)).map((st) => st.text.toLowerCase()));
-  const ctx = { unreadSql, unparsedTexts, doTexts, looseTexts };
+  const ctx = { unreadSql, unparsedTexts, doTexts, looseTexts, applied: parsedFiles.some((p) => isAppliedPath(p.path)) };
   // A policy that calls a function is only as good as Data Map's copy of that function: it must come from a migration
   // that always runs, and nothing unread may have replaced it.
   const blind = unreadSql.length > 0 || model.unknownEffects.some(anyTable);

@@ -22318,8 +22318,11 @@ function canSelect(rel, role) {
 function relationReach(model, rel, ctx) {
   const r = relationReachInner(model, rel, ctx);
   const uncertain = uncertaintyFor(model, rel, ctx);
+  const name = rel.name;
   if (r.level === "anyone" && r.rlsOff && model.unknownEffects.some((u) => u.rls)) return { ...r, level: "unknown", why: [...r.why, "a loop Data Map couldn't follow switches Row Level Security on for some tables, and this may be one"] };
-  if (r.level === "signed-in") return uncertain.length ? { ...r, why: [...r.why, ...uncertain] } : r;
+  const open = r.evidence.filter((x) => x.reads === "anyone" || x.reads === "signed-in");
+  if (open.length && (r.level === "anyone" || r.level === "signed-in") && ctx.doTexts.some((t) => /\bdrop\s+policy\b/.test(t) && namesIt(t, name))) return { ...r, level: "unknown", why: [...r.why, ...uncertain] };
+  if (r.level === "signed-in" && (r.rlsOff ? isAppliedPath(rel.where?.file ?? "") : open.some((x) => isAppliedPath(x.at?.file ?? "")) || !ctx.applied)) return uncertain.length ? { ...r, why: [...r.why, ...uncertain] } : r;
   if (uncertain.length && r.level !== "anyone") return { ...r, level: "unknown", why: [...r.why, ...uncertain] };
   return r;
 }
@@ -22491,7 +22494,7 @@ function supabaseFromCode(files, { unreadSql = [], texts = /* @__PURE__ */ new M
   const doTexts = parsedFiles.flatMap((p) => p.statements.filter((st) => st.kind === "DoStmt" && doBlockMayChangeAccess(st.text)).map((st) => st.text.toLowerCase()));
   const ACCESS = /* @__PURE__ */ new Set(["AlterTableStmt", "CreatePolicyStmt", "AlterPolicyStmt", "DropStmt", "GrantStmt", "RenameStmt", "ViewStmt", "AlterOwnerStmt", "DoStmt", "CreateFunctionStmt"]);
   const looseTexts = parsedFiles.filter((p) => !isAppliedPath(p.path)).flatMap((p) => p.statements.filter((st) => ACCESS.has(st.kind)).map((st) => st.text.toLowerCase()));
-  const ctx = { unreadSql, unparsedTexts, doTexts, looseTexts };
+  const ctx = { unreadSql, unparsedTexts, doTexts, looseTexts, applied: parsedFiles.some((p) => isAppliedPath(p.path)) };
   const blind = unreadSql.length > 0 || model.unknownEffects.some(anyTable);
   const named = (texts2, f) => texts2.some((t) => namesIt(t, f.name));
   ctx.proof = {
