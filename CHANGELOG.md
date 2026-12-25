@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (not released yet)
+## 0.2.0 (25 December 2026)
 
 - New answer: "signed-in users who pass a check", for rules that look the caller up first (a role, a team). It used to be
   "unknown". Data Map now follows the functions your policies call, `EXISTS` and `IN` over a table searched by the caller's
