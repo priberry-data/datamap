@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 (not released yet)
+
+- Fewer wrong guesses, read by hand off 389 more public apps. No longer counted as personal data: how an order was paid
+  (`payment_method`), the condition of a car or a product, the age of a building, a doctor's or a clinic's licence number,
+  a supplier's tax number, and a reference such as `votes.voter_id`.
+- Fixed: `blood_type` was missed. Also found now: `birth_year`, `dates_of_birth`, `identity_number`, `numero_conta`.
+
 ## 0.2.0 (25 December 2026)
 
 - New answer: "signed-in users who pass a check", for rules that look the caller up first (a role, a team). It used to be

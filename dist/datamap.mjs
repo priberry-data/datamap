@@ -21315,6 +21315,7 @@ function typeFamily(type) {
   if (/^(int[248]?|integer|bigint|smallint|serial|bigserial|float[48]?|real|double precision|numeric|decimal|number)$/.test(t)) return "number";
   if (/^(timestamp|timestamptz|time|timetz|interval|timestamp with time zone|timestamp without time zone)$/.test(t)) return "time";
   if (t === "date") return "date";
+  if (t === "uuid") return "uuid";
   if (t === "inet" || t === "cidr") return "inet";
   if (/^(geography|geometry|point|box|polygon)$/.test(t)) return "geo";
   return "other";
@@ -21333,16 +21334,20 @@ function classifyColumn(name, type = null, tableName = null) {
   if (ws.length && fam !== "bool" && !META_FIRST.has(ws[0])) {
     const last = ws[ws.length - 1];
     const idRef = last === "id" && ws.length > 1 && !ID_KEEP.has(ws[ws.length - 2]);
-    if (!(META_LAST.has(last) && ws.length > 1 && (last !== "id" || idRef))) {
+    const whole = KEEP_WHOLE.some((run2) => run2.length <= ws.length && hasRun(ws.slice(-run2.length), run2));
+    if (whole || !(META_LAST.has(last) && ws.length > 1 && (last !== "id" || idRef))) {
       for (const [category, confidence, ...run2] of RULES) {
         if (ws.length === 1 && (ws[0] === "nome" || ws[0] === "nombre")) break;
         if (!(hasRun(ws, run2) || run2.length > 1 && compact === run2.join(""))) continue;
         if (fam === "time" && category !== "dob") continue;
+        if (fam === "uuid" && category !== "credential" && category !== "api_key") continue;
         if (NOT[category]?.some((w) => ws.includes(w) && !run2.includes(w))) continue;
         if (category === "credential" && run2[0] === "pin" && hasRun(ws, ["pin", "code"])) continue;
         if (fam === "number" && ["email", "name", "credential", "api_key", "message", "health", "gov_id", "address"].includes(category) && !["pincode", "zip", "zipcode", "postcode", "cep"].some((w) => ws.includes(w))) continue;
         if (fam === "date" && !["dob", "health"].includes(category)) continue;
-        add(category, confidence, "name");
+        const professional = category === "gov_id" && /^licen[sc]e$/.test(run2[0]) && !PEOPLE_TABLES.test(String(tableName ?? "").toLowerCase());
+        const medical = category === "health" && ["condition", "weight"].includes(run2[0]) && MEDICAL_TABLES.test(String(tableName ?? "").toLowerCase());
+        add(category, professional ? "low" : medical ? "medium" : confidence, "name");
       }
     }
   }
@@ -21366,7 +21371,7 @@ function classifyContainerName(name) {
   for (const [category, ...runs] of hints) for (const run2 of runs) if (hasRun(ws, run2)) out.set(category, { category, confidence: "medium", by: "name" });
   return [...out.values()].sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category));
 }
-var CATEGORIES, CATEGORY_ORDER, H, M, L, RULES, META_FIRST, META_LAST, NOT, ID_KEEP, PEOPLE_TABLES, hasRun, RANK;
+var CATEGORIES, CATEGORY_ORDER, H, M, L, RULES, META_FIRST, META_LAST, NOT, KEEP_WHOLE, ID_KEEP, MEDICAL_TABLES, PEOPLE_TABLES, hasRun, RANK;
 var init_classify = __esm({
   "src/classify.mjs"() {
     CATEGORIES = Object.freeze({
@@ -21480,6 +21485,9 @@ var init_classify = __esm({
       ["dob", M, "edad"],
       ["dob", M, "idade"],
       ["dob", M, "umar"],
+      ["dob", H, "dates", "of", "birth"],
+      ["dob", H, "birth", "year"],
+      ["dob", M, "birth", "month"],
       // government ID
       ["gov_id", H, "aadhaar"],
       ["gov_id", H, "aadhar"],
@@ -21517,6 +21525,7 @@ var init_classify = __esm({
       ["gov_id", M, "licence", "number"],
       ["gov_id", M, "id", "number"],
       ["gov_id", M, "id", "document"],
+      ["gov_id", M, "identity", "number"],
       // payment or bank
       ["payment", H, "card", "number"],
       ["payment", H, "credit", "card"],
@@ -21543,8 +21552,10 @@ var init_classify = __esm({
       ["payment", H, "clabe"],
       ["payment", M, "bic"],
       ["payment", M, "stripe", "customer"],
-      ["payment", M, "payment", "method"],
+      ["payment", L, "payment", "method"],
       ["payment", M, "billing"],
+      ["payment", H, "numero", "conta"],
+      ["payment", H, "numero", "cuenta"],
       ["payment", M, "card"],
       ["payment", L, "salary"],
       ["payment", L, "income"],
@@ -21573,9 +21584,9 @@ var init_classify = __esm({
       ["health", H, "bimari"],
       ["health", H, "therapy"],
       ["health", H, "mental"],
-      ["health", M, "condition"],
+      ["health", L, "condition"],
       ["health", M, "treatment"],
-      ["health", M, "weight"],
+      ["health", L, "weight"],
       ["health", L, "height"],
       // location
       ["location", H, "latitude"],
@@ -21658,12 +21669,16 @@ var init_classify = __esm({
       phone: ["image", "path", "banner", "group", "template", "layout", "app", "session"],
       email: ["config", "error", "quality", "confidence", "template", "resend", "scheduled", "domain"],
       location: ["storage", "accuracy"],
-      health: ["weather", "filter", "trigger", "road", "check", "title", "class", "key", "pest", "font", "score"],
+      dob: ["style", "restriction", "building", "property", "pet", "animal", "account", "vehicle", "country"],
+      gov_id: ["supplier", "provider", "proveedor", "fornecedor", "company", "bar"],
+      health: ["expertise", "rating", "weather", "filter", "trigger", "road", "check", "title", "class", "key", "pest", "font", "score"],
       credential: ["address", "concurrency", "note", "location", "content", "input", "ip"],
-      payment: ["period", "cycle", "model", "discount", "next", "interval", "email", "phone", "address"],
+      payment: ["health", "views", "style", "mode", "tier", "period", "cycle", "model", "discount", "next", "interval", "email", "phone", "address"],
       name: ["arquivo", "archivo", "area", "processo", "setor", "insumo", "tela", "loja", "empresa", "branch", "group", "bot", "company", "produto", "producto"]
     };
+    KEEP_WHOLE = [["blood", "type"]];
     ID_KEEP = /* @__PURE__ */ new Set(["national", "voter", "tax", "upi", "kyc", "aadhaar", "aadhar", "passport", "pan", "email", "mail", "e"]);
+    MEDICAL_TABLES = /patient|paciente|medical|health|dental|clinic|treatment|diagnos|symptom/;
     PEOPLE_TABLES = /^(users?|profiles?|accounts?|staff|people|persons?|pessoas|personas|funcionarios?|empleados?|contact_(messages?|submissions?|requests?|forms?)|waitlist|waiting_list)$|(^|_)(customers?|clients?|members?|students?|patients?|employees?|contacts?|leads?|applicants?|candidates?|candidatos?|subscribers?|usuarios?|clientes?|pacientes?|alunos?|estudiantes?)$/;
     hasRun = (ws, run2) => {
       outer: for (let i = 0; i + run2.length <= ws.length; i++) {

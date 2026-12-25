@@ -53,6 +53,7 @@ const RULES = [
   ["dob", H, "fecha", "nacimiento"], ["dob", H, "fecha", "de", "nacimiento"], ["dob", H, "data", "nascimento"],
   ["dob", H, "data", "de", "nascimento"], ["dob", H, "janm", "tithi"], ["dob", H, "janam", "tithi"], ["dob", H, "nascimento"],
   ["dob", H, "nacimiento"], ["dob", M, "age"], ["dob", M, "edad"], ["dob", M, "idade"], ["dob", M, "umar"],
+  ["dob", H, "dates", "of", "birth"], ["dob", H, "birth", "year"], ["dob", M, "birth", "month"],
   // government ID
   ["gov_id", H, "aadhaar"], ["gov_id", H, "aadhar"], ["gov_id", H, "adhaar"], ["gov_id", H, "uidai"], ["gov_id", H, "pan", "number"],
   ["gov_id", H, "pan", "no"], ["gov_id", H, "pan", "card"], ["gov_id", H, "pancard"], ["gov_id", H, "ssn"], ["gov_id", H, "social", "security"],
@@ -62,13 +63,15 @@ const RULES = [
   ["gov_id", H, "nif"], ["gov_id", H, "nie"], ["gov_id", H, "cuil"], ["gov_id", H, "cuit"], ["gov_id", H, "rut"],
   ["gov_id", H, "id", "proof"], ["gov_id", H, "kyc"], ["gov_id", M, "pan"], ["gov_id", M, "rg"], ["gov_id", M, "tin"],
   ["gov_id", M, "license", "number"], ["gov_id", M, "licence", "number"], ["gov_id", M, "id", "number"], ["gov_id", M, "id", "document"],
+  ["gov_id", M, "identity", "number"],
   // payment or bank
   ["payment", H, "card", "number"], ["payment", H, "credit", "card"], ["payment", H, "debit", "card"], ["payment", H, "last4"],
   ["payment", H, "cvv"], ["payment", H, "cvc"], ["payment", H, "iban"], ["payment", H, "account", "number"], ["payment", H, "bank", "account"],
   ["payment", M, "wallet", "address"], ["payment", H, "ifsc"], ["payment", H, "upi"], ["payment", H, "vpa"], ["payment", H, "routing", "number"], ["payment", H, "sort", "code"],
   ["payment", H, "swift"], ["payment", H, "card", "expiry"], ["payment", H, "tarjeta"], ["payment", H, "cartao"],
   ["payment", H, "cuenta", "bancaria"], ["payment", H, "conta", "bancaria"], ["payment", H, "pix"], ["payment", H, "clabe"],
-  ["payment", M, "bic"], ["payment", M, "stripe", "customer"], ["payment", M, "payment", "method"], ["payment", M, "billing"],
+  ["payment", M, "bic"], ["payment", M, "stripe", "customer"], ["payment", L, "payment", "method"], ["payment", M, "billing"],
+  ["payment", H, "numero", "conta"], ["payment", H, "numero", "cuenta"],
   ["payment", M, "card"], ["payment", L, "salary"], ["payment", L, "income"],
   // health
   ["health", H, "diagnosis"], ["health", H, "medical"], ["health", H, "blood", "group"], ["health", H, "blood", "type"],
@@ -76,7 +79,7 @@ const RULES = [
   ["health", H, "medications"], ["health", H, "symptoms"], ["health", H, "symptom"], ["health", H, "disease"], ["health", H, "illness"],
   ["health", H, "health"], ["health", H, "disability"], ["health", H, "pregnancy"], ["health", H, "pregnant"], ["health", H, "hiv"],
   ["health", H, "diagnostico"], ["health", H, "saude"], ["health", H, "salud"], ["health", H, "bimari"], ["health", H, "therapy"],
-  ["health", H, "mental"], ["health", M, "condition"], ["health", M, "treatment"], ["health", M, "weight"], ["health", L, "height"],
+  ["health", H, "mental"], ["health", L, "condition"], ["health", M, "treatment"], ["health", L, "weight"], ["health", L, "height"],
   // location
   ["location", H, "latitude"], ["location", H, "longitude"], ["location", H, "lat"], ["location", H, "lng"], ["location", H, "lon"],
   ["location", H, "geolocation"], ["location", H, "geo"], ["location", H, "gps"], ["location", H, "coordinates"], ["location", H, "location"],
@@ -113,13 +116,18 @@ const NOT = {
   phone: ["image", "path", "banner", "group", "template", "layout", "app", "session"],
   email: ["config", "error", "quality", "confidence", "template", "resend", "scheduled", "domain"],
   location: ["storage", "accuracy"],
-  health: ["weather", "filter", "trigger", "road", "check", "title", "class", "key", "pest", "font", "score"],
+  dob: ["style", "restriction", "building", "property", "pet", "animal", "account", "vehicle", "country"],
+  gov_id: ["supplier", "provider", "proveedor", "fornecedor", "company", "bar"],
+  health: ["expertise", "rating", "weather", "filter", "trigger", "road", "check", "title", "class", "key", "pest", "font", "score"],
   credential: ["address", "concurrency", "note", "location", "content", "input", "ip"],
-  payment: ["period", "cycle", "model", "discount", "next", "interval", "email", "phone", "address"],
+  payment: ["health", "views", "style", "mode", "tier", "period", "cycle", "model", "discount", "next", "interval", "email", "phone", "address"],
   name: ["arquivo", "archivo", "area", "processo", "setor", "insumo", "tela", "loja", "empresa", "branch", "group", "bot", "company", "produto", "producto"],
 };
+// Names that end in a word from META_LAST and are still the data itself.
+const KEEP_WHOLE = [["blood", "type"]];
 const ID_KEEP = new Set(["national", "voter", "tax", "upi", "kyc", "aadhaar", "aadhar", "passport", "pan", "email", "mail", "e"]);
 
+const MEDICAL_TABLES = /patient|paciente|medical|health|dental|clinic|treatment|diagnos|symptom/;
 const PEOPLE_TABLES = /^(users?|profiles?|accounts?|staff|people|persons?|pessoas|personas|funcionarios?|empleados?|contact_(messages?|submissions?|requests?|forms?)|waitlist|waiting_list)$|(^|_)(customers?|clients?|members?|students?|patients?|employees?|contacts?|leads?|applicants?|candidates?|candidatos?|subscribers?|usuarios?|clientes?|pacientes?|alunos?|estudiantes?)$/;
 
 export function words(name) {
@@ -150,6 +158,7 @@ function typeFamily(type) {
   if (/^(int[248]?|integer|bigint|smallint|serial|bigserial|float[48]?|real|double precision|numeric|decimal|number)$/.test(t)) return "number";
   if (/^(timestamp|timestamptz|time|timetz|interval|timestamp with time zone|timestamp without time zone)$/.test(t)) return "time";
   if (t === "date") return "date";
+  if (t === "uuid") return "uuid";
   if (t === "inet" || t === "cidr") return "inet";
   if (/^(geography|geometry|point|box|polygon)$/.test(t)) return "geo";
   return "other";
@@ -171,16 +180,23 @@ export function classifyColumn(name, type = null, tableName = null) {
     // "user_id", "email_verified", "phone_type": the name describes the data, it isn't the data.
     const last = ws[ws.length - 1];
     const idRef = last === "id" && ws.length > 1 && !ID_KEEP.has(ws[ws.length - 2]);
-    if (!(META_LAST.has(last) && ws.length > 1 && (last !== "id" || idRef))) {
+    const whole = KEEP_WHOLE.some((run) => run.length <= ws.length && hasRun(ws.slice(-run.length), run));
+    if (whole || !(META_LAST.has(last) && ws.length > 1 && (last !== "id" || idRef))) {
       for (const [category, confidence, ...run] of RULES) {
         if (ws.length === 1 && (ws[0] === "nome" || ws[0] === "nombre")) break; // a bare "name", below
         if (!(hasRun(ws, run) || (run.length > 1 && compact === run.join("")))) continue;
         if (fam === "time" && category !== "dob") continue;
+        // A uuid is a reference (votes.voter_id) or a one-time token, never a phone number or an ID card.
+        if (fam === "uuid" && category !== "credential" && category !== "api_key") continue;
         if (NOT[category]?.some((w) => ws.includes(w) && !run.includes(w))) continue;
         if (category === "credential" && run[0] === "pin" && hasRun(ws, ["pin", "code"])) continue;
         if (fam === "number" && ["email", "name", "credential", "api_key", "message", "health", "gov_id", "address"].includes(category) && !["pincode", "zip", "zipcode", "postcode", "cep"].some((w) => ws.includes(w))) continue;
         if (fam === "date" && !["dob", "health"].includes(category)) continue;
-        add(category, confidence, "name");
+        // A doctor's or a clinic's licence number is a professional register entry; a customer's is a driving licence.
+        const professional = category === "gov_id" && /^licen[sc]e$/.test(run[0]) && !PEOPLE_TABLES.test(String(tableName ?? "").toLowerCase());
+        // "condition" is a car's or a product's nearly everywhere (19 of 21 public apps); in a medical table it's the patient's.
+        const medical = category === "health" && ["condition", "weight"].includes(run[0]) && MEDICAL_TABLES.test(String(tableName ?? "").toLowerCase());
+        add(category, professional ? "low" : medical ? "medium" : confidence, "name");
       }
     }
   }
