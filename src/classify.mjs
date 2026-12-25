@@ -39,8 +39,8 @@ const RULES = [
   // name
   ["name", H, "first", "name"], ["name", H, "last", "name"], ["name", H, "full", "name"], ["name", H, "given", "name"],
   ["name", H, "family", "name"], ["name", H, "middle", "name"], ["name", H, "firstname"], ["name", H, "lastname"],
-  ["name", H, "fullname"], ["name", H, "surname"], ["name", H, "nombre"], ["name", H, "apellido"], ["name", H, "apellidos"],
-  ["name", H, "nome"], ["name", H, "sobrenome"], ["name", H, "naam"], ["name", H, "pura", "naam"], ["name", H, "legal", "name"],
+  ["name", H, "fullname"], ["name", H, "surname"], ["name", H, "nombre", "completo"], ["name", M, "nombre"], ["name", H, "apellido"], ["name", H, "apellidos"],
+  ["name", H, "nome", "completo"], ["name", M, "nome"], ["name", H, "sobrenome"], ["name", H, "naam"], ["name", H, "pura", "naam"], ["name", H, "legal", "name"],
   ["name", M, "display", "name"], ["name", M, "username"], ["name", M, "user", "name"], ["name", M, "customer", "name"],
   ["name", M, "patient", "name"], ["name", M, "student", "name"], ["name", M, "contact", "name"], ["name", M, "pita", "naam"],
   // address
@@ -65,7 +65,7 @@ const RULES = [
   // payment or bank
   ["payment", H, "card", "number"], ["payment", H, "credit", "card"], ["payment", H, "debit", "card"], ["payment", H, "last4"],
   ["payment", H, "cvv"], ["payment", H, "cvc"], ["payment", H, "iban"], ["payment", H, "account", "number"], ["payment", H, "bank", "account"],
-  ["payment", H, "ifsc"], ["payment", H, "upi"], ["payment", H, "vpa"], ["payment", H, "routing", "number"], ["payment", H, "sort", "code"],
+  ["payment", M, "wallet", "address"], ["payment", H, "ifsc"], ["payment", H, "upi"], ["payment", H, "vpa"], ["payment", H, "routing", "number"], ["payment", H, "sort", "code"],
   ["payment", H, "swift"], ["payment", H, "card", "expiry"], ["payment", H, "tarjeta"], ["payment", H, "cartao"],
   ["payment", H, "cuenta", "bancaria"], ["payment", H, "conta", "bancaria"], ["payment", H, "pix"], ["payment", H, "clabe"],
   ["payment", M, "bic"], ["payment", M, "stripe", "customer"], ["payment", M, "payment", "method"], ["payment", M, "billing"],
@@ -80,14 +80,14 @@ const RULES = [
   // location
   ["location", H, "latitude"], ["location", H, "longitude"], ["location", H, "lat"], ["location", H, "lng"], ["location", H, "lon"],
   ["location", H, "geolocation"], ["location", H, "geo"], ["location", H, "gps"], ["location", H, "coordinates"], ["location", H, "location"],
-  ["location", H, "ubicacion"], ["location", H, "localizacao"], ["location", H, "geohash"], ["location", M, "position"],
+  ["location", H, "ubicacion"], ["location", H, "localizacao"], ["location", H, "geohash"], ["location", L, "position"],
   // passwords and tokens
   ["credential", H, "password"], ["credential", H, "passwd"], ["credential", H, "pwd"], ["credential", H, "passcode"],
   ["credential", H, "otp"], ["credential", H, "totp"], ["credential", H, "mfa", "secret"], ["credential", H, "refresh", "token"],
   ["credential", H, "access", "token"], ["credential", H, "auth", "token"], ["credential", H, "session", "token"],
   ["credential", H, "reset", "token"], ["credential", H, "recovery", "code"], ["credential", H, "recovery", "codes"],
   ["credential", H, "senha"], ["credential", H, "contrasena"], ["credential", H, "token"], ["credential", H, "secret"],
-  ["credential", M, "pin"], ["credential", M, "clave"], ["credential", M, "hash"],
+  ["credential", M, "pin"], ["credential", M, "clave"], ["credential", M, "key", "hash"], ["credential", M, "code", "hash"],
   // API keys
   ["api_key", H, "api", "key"], ["api_key", H, "apikey"], ["api_key", H, "secret", "key"], ["api_key", H, "private", "key"],
   ["api_key", H, "access", "key"], ["api_key", H, "client", "secret"], ["api_key", H, "service", "role", "key"],
@@ -103,11 +103,24 @@ const RULES = [
 
 // Words that make a name about the data rather than the data itself (email_verified, has_phone, password_set_at...).
 const META_FIRST = new Set(["is", "has", "can", "should", "was", "num", "count", "total", "max", "min"]);
-const META_LAST = new Set(["verified", "confirmed", "enabled", "count", "set", "changed", "updated", "sent", "required", "opt", "consent", "visible", "public", "type", "kind", "status", "length", "len", "attempts", "expires", "expiry", "expired", "format", "template", "provider", "id"]);
+const META_LAST = new Set(["verified", "confirmed", "enabled", "count", "set", "changed", "updated", "sent", "required", "opt", "consent", "visible", "public", "type", "kind", "status", "length", "len", "attempts", "expires", "expiry", "expired", "format", "template", "templates", "provider", "id", "at"]);
 // A trailing "_id" is a reference to a row, except when the words before it name an identity document.
+// A word that says the name is about something else: an IP or wallet address isn't a postal address, an error message
+// isn't one person writing to another. Read off the column names of 217 public apps (25 Dec 2026).
+const NOT = {
+  address: ["ip", "mac", "wallet", "contract", "token"],
+  message: ["error", "status", "failure", "maintenance", "banner", "negative", "to", "hash", "version", "category", "system", "role", "base", "style", "cover"],
+  phone: ["image", "path", "banner", "group", "template", "layout", "app", "session"],
+  email: ["config", "error", "quality", "confidence", "template", "resend", "scheduled", "domain"],
+  location: ["storage", "accuracy"],
+  health: ["weather", "filter", "trigger", "road", "check", "title", "class", "key", "pest", "font", "score"],
+  credential: ["address", "concurrency", "note", "location", "content", "input", "ip"],
+  payment: ["period", "cycle", "model", "discount", "next", "interval", "email", "phone", "address"],
+  name: ["arquivo", "archivo", "area", "processo", "setor", "insumo", "tela", "loja", "empresa", "branch", "group", "bot", "company", "produto", "producto"],
+};
 const ID_KEEP = new Set(["national", "voter", "tax", "upi", "kyc", "aadhaar", "aadhar", "passport", "pan", "email", "mail", "e"]);
 
-const PEOPLE_TABLES = /^(users?|profiles?|accounts?|customers?|clients?|members?|students?|patients?|employees?|staff|contacts?|leads?|applicants?|candidates?|subscribers?|people|persons?|usuarios?|clientes?|pacientes?|alunos?|estudiantes?)$/;
+const PEOPLE_TABLES = /^(users?|profiles?|accounts?|staff|people|persons?|pessoas|personas|funcionarios?|empleados?|contact_(messages?|submissions?|requests?|forms?)|waitlist|waiting_list)$|(^|_)(customers?|clients?|members?|students?|patients?|employees?|contacts?|leads?|applicants?|candidates?|candidatos?|subscribers?|usuarios?|clientes?|pacientes?|alunos?|estudiantes?)$/;
 
 export function words(name) {
   const s = String(name ?? "").slice(0, 200).normalize("NFD").replace(/\p{M}+/gu, "");
@@ -160,8 +173,10 @@ export function classifyColumn(name, type = null, tableName = null) {
     const idRef = last === "id" && ws.length > 1 && !ID_KEEP.has(ws[ws.length - 2]);
     if (!(META_LAST.has(last) && ws.length > 1 && (last !== "id" || idRef))) {
       for (const [category, confidence, ...run] of RULES) {
+        if (ws.length === 1 && (ws[0] === "nome" || ws[0] === "nombre")) break; // a bare "name", below
         if (!(hasRun(ws, run) || (run.length > 1 && compact === run.join("")))) continue;
         if (fam === "time" && category !== "dob") continue;
+        if (NOT[category]?.some((w) => ws.includes(w) && !run.includes(w))) continue;
         if (category === "credential" && run[0] === "pin" && hasRun(ws, ["pin", "code"])) continue;
         if (fam === "number" && ["email", "name", "credential", "api_key", "message", "health", "gov_id", "address"].includes(category) && !["pincode", "zip", "zipcode", "postcode", "cep"].some((w) => ws.includes(w))) continue;
         if (fam === "date" && !["dob", "health"].includes(category)) continue;
@@ -170,7 +185,7 @@ export function classifyColumn(name, type = null, tableName = null) {
     }
   }
   // A bare "name" is someone's name in a people table, and probably something else (a product, a team) elsewhere.
-  if (ws.length === 1 && ws[0] === "name" && fam !== "bool" && fam !== "number") {
+  if (ws.length === 1 && ["name", "nome", "nombre"].includes(ws[0]) && fam !== "bool" && fam !== "number") {
     add("name", PEOPLE_TABLES.test(String(tableName ?? "").toLowerCase()) ? "medium" : "low", "name");
   }
   return [...out.values()].sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category));

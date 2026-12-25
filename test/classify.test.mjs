@@ -71,3 +71,18 @@ test("email_id and mail_id are email addresses, not row references", () => {
   assert.ok(has("emailId", "email"));
   assert.ok(has("mail_id", "email"));
 });
+
+// Names read off 217 public apps (25 Dec 2026): each of these was a wrong guess in 0.1.0.
+test("words that say the name is about something else", () => {
+  const cats = (n, t = null, table = null) => classifyColumn(n, t, table).filter((c) => c.confidence !== "low").map((c) => c.category);
+  assert.deepEqual(cats("ip_address"), ["ip"]);
+  assert.deepEqual(cats("wallet_address"), ["payment"]);
+  for (const n of ["error_message", "last_error_message", "status_message", "in_reply_to", "system_prompt", "contract_address", "mac_address", "image_mobile_url", "whatsapp_template_name", "email_config", "resend_email_id", "position", "queue_position", "weather_condition", "title_weight", "last_health_check", "content_hash", "tx_hash", "concurrency_token", "pix_discount_percent", "billing_period", "nome_arquivo", "location_synced_at", "token_expires_at"]) assert.deepEqual(cats(n), [], n);
+  for (const [n, c] of [["message", "message"], ["last_message_preview", "message"], ["delivery_address", "address"], ["billing_address", "address"], ["billing_email", "email"], ["mobile", "phone"], ["email_normalized", "email"], ["default_address_lat", "location"], ["password_hash", "credential"], ["pin_hash", "credential"], ["key_hash", "credential"], ["token_hash", "credential"], ["condition", "health"], ["nome_completo", "name"]]) assert.ok(cats(n).includes(c), n);
+});
+
+test("a bare name is a person's in a table of people, in three languages", () => {
+  const name = (col, table) => classifyColumn(col, "text", table)[0]?.confidence;
+  for (const [c, t] of [["name", "contact_messages"], ["name", "team_members"], ["name", "site_leads"], ["nome", "clientes"], ["nombre", "candidatos"], ["name", "customers"]]) assert.equal(name(c, t), "medium", `${t}.${c}`);
+  for (const [c, t] of [["name", "products"], ["nome", "categorias"], ["nombre", "productos"], ["name", "bank_accounts"], ["name", "companies"]]) assert.equal(name(c, t), "low", `${t}.${c}`);
+});

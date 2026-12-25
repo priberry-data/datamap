@@ -15,6 +15,10 @@
   policy is only in a SQL file that isn't a migration.
 - New "also" line: an owner-rights database function that outsiders can call, that never looks at who is calling, and that
   can hand back a personal column of the table. The table's own answer doesn't change. In JSON: `viaFunctions`.
+- Fewer wrong guesses about what a column holds, read off the 52,271 columns of 217 public apps: `ip_address` is no longer
+  also a postal address, `error_message` isn't a private message, `position` isn't a location, and a content hash isn't a
+  password. About 1 in 7 of the old guesses are gone. A bare `name` in `contact_messages` or `team_members` now counts as a
+  person's name.
 - A policy that opens only some rows (`is_public = true`) says so in its reasons.
 
 ## 0.1.0
