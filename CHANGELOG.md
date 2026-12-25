@@ -7,6 +7,8 @@
   id, `auth.email()` and `auth.jwt()`. `--fail-on unknown` doesn't fail on it.
 - `DO` blocks that loop over a list written in the block are worked out statement by statement.
 - Fixed: a table whose Row Level Security is switched on by such a loop was called open to anyone.
+- Fixed: the prompt for an open file bucket could hide files people need. It now leaves profile pictures and the like
+  public, and looks at the paths your app uploads to before writing a rule for each user's own folder.
 - Fixed: a view that filters by the signed-in user was called open to anyone.
 - Fixed: dynamic SQL that can't let anyone new in (a trigger, a constraint, a dropped policy, rights on a function) made
   every table "unknown".

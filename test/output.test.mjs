@@ -150,3 +150,10 @@ test("--md writes a report file, --fail-on sets the exit code, bad flags exit 2"
   assert.equal(r.code, 2);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test("the prompt for an open bucket keeps profile pictures public and checks the upload paths first", async () => {
+  const r = await mapTree({ "supabase/migrations/20250101000000_a.sql": "insert into storage.buckets (id, name, public) values ('avatars', 'avatars', true);" });
+  const text = JSON.stringify(r) + toMarkdown(r);
+  assert.match(text, /leave the bucket public, tell me so, and stop there\. Otherwise make the bucket private/);
+  assert.match(text, /First look at the paths my app uploads to/);
+});
