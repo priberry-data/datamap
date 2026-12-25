@@ -57,7 +57,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 var VERSION;
 var init_version = __esm({
   "src/version.mjs"() {
-    VERSION = "0.2.0";
+    VERSION = "0.2.1";
   }
 });
 

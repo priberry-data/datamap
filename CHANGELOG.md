@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 (not released yet)
+## 0.2.1 (25 December 2026)
 
 - Fewer wrong guesses, read by hand off 389 more public apps. No longer counted as personal data: how an order was paid
   (`payment_method`), the condition of a car or a product, the age of a building, a doctor's or a clinic's licence number,

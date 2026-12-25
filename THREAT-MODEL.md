@@ -1,6 +1,6 @@
 # Data Map threat model
 
-_25 Dec 2026, version 0.2.0. Data Map reuses Rolelock's parser and migration model, so Rolelock's
+_25 Dec 2026, version 0.2.1. Data Map reuses Rolelock's parser and migration model, so Rolelock's
 THREAT-MODEL (https://github.com/priberry-data/rolelock, docs/THREAT-MODEL.md) covers the SQL parsing itself: the parser bytes' SHA-256 check,
 parse limits, and messages that never echo source text. This file covers what Data Map adds._
 
