@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0 (28 December 2026)
+
+- Fixed: Data Map said "anyone with the public key" about apps that have no public key. It took every database for a
+  Supabase one. Of 57 public apps with SQL files that don't name Supabase in them, 34 got that answer; 28 of them don't use
+  Supabase anywhere we can see, and now get "unknown", with a prompt to check your own server's routes. Any mention of
+  Supabase in the project keeps the old answer, and `--supabase` asks for it. `--fail-on anyone` no longer fails on such
+  an app; `--fail-on unknown` does. JSON has a new `platform` value, `database`.
+- New: Prisma and Drizzle schemas are read, for tables and columns.
+- Fixed: Lovable's migrations from before August 2025 have a dash in their name. Data Map read them last, so an old rule
+  could undo a newer one: a closed table could be called open, and an open one closed or unknown. They now run in order.
+- Labels, checked against 343 columns read by hand. Found now: `cnic`, `nic`, `nin`, `bvn`, `identidade`, ID cards,
+  `bank_details`, `document_number` in a table of people, `license_number` in a table of drivers, `clinical_data`. No longer
+  counted: age limits, ages of pets and products, `card_` words that aren't bank cards, the last four characters of an
+  API key, and the health of a tyre or a server.
+
 ## 0.2.1 (25 December 2026)
 
 - Fewer wrong guesses, read by hand off 389 more public apps. No longer counted as personal data: how an order was paid

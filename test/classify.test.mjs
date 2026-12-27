@@ -94,7 +94,7 @@ test("guesses corrected after reading 389 more apps", () => {
   for (const [n, t, c, ty] of [["blood_type", "donors", "health"], ["condition", "dental_charts", "health"], ["weight", "patients", "health"], ["health_card_no", "orders", "health"], ["dates_of_birth", "families", "dob"], ["birth_year", "people", "dob", "int4"], ["age", "users", "dob", "int4"], ["patient_age", "cases", "dob", "int4"], ["identity_number", "customers", "gov_id"], ["voter_id", "citizens", "gov_id"], ["driver_license", "applications", "gov_id"], ["license_number", "customers", "gov_id"], ["numero_conta", "contas", "payment"], ["card_last4", "payments", "payment"], ["reset_token", "users", "credential", "uuid"]]) assert.ok(sure(n, t, ty).includes(c), `${t}.${n}`);
 });
 
-test("read against 292 hand-checked columns and 95,000 names from 556 public apps (28 Dec 2026)", () => {
+test("read against 343 hand-checked columns and 95,000 names from 556 public apps (28 Dec 2026)", () => {
   const got = (name, table = null, type = null) => classifyColumn(name, type, table).map((c) => `${c.category}:${c.confidence}`).join(" ");
   // IDs and bank details that had no label
   assert.equal(got("license_number", "drivers"), "gov_id:medium");

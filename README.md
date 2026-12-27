@@ -1,7 +1,7 @@
 # Data Map
 
-**What personal data does my app hold, where, and who can read it?** Data Map reads your Supabase or Firebase
-project and draws the answer: every table, view, storage bucket and Firebase collection, the columns that look
+**What personal data does my app hold, where, and who can read it?** Data Map reads your Supabase, Firebase,
+Prisma or Drizzle project and draws the answer: every table, view, storage bucket and Firebase collection, the columns that look
 like personal data, and who can read each one.
 
 ```bash
@@ -44,7 +44,14 @@ It reads:
   project. Tables, views, grants, Row Level Security, `CREATE POLICY`, storage buckets (`insert into
   storage.buckets`) and the policies on `storage.objects`. The SQL is parsed with the real Postgres grammar and
   applied by Rolelock's migration model ([Rolelock](https://github.com/priberry-data/rolelock)), so comments, quoted names and statement order are
-  handled the way Postgres handles them.
+  handled the way Postgres handles them. Lovable's older file names (a dash after the date, until July 2025) run in
+  the order of their date.
+- Prisma (`*.prisma`) and Drizzle (`pgTable`, `mysqlTable`, `sqliteTable`): tables and columns. A schema never says who
+  can read a table, so on its own it gives "unknown".
+- Whether the project uses Supabase at all: the word anywhere in the files above, or in a `package.json` or a similar
+  list of packages, a README or an HTML page. With no sign of it there is no public key, so Data Map says "unknown"
+  and leaves "who can read it" to your server's code. If your database is on Supabase and the files never say so, add
+  `--supabase`.
 - Firebase: `firestore.rules`, `storage.rules` and `database.rules.json`.
 - Generated Supabase types (`database.types.ts`, `types.ts`), for columns.
 - The app's own code, as syntax trees: `.from('profiles').select('email, phone')`, `.insert({ ... })`,
@@ -117,6 +124,9 @@ DATAMAP_SUPABASE_KEY=<your anon or publishable key> \
   flagged; a column called `email` may be empty.
 - **The dashboard.** Policies and buckets made in the Supabase or Firebase dashboard aren't in your files. Live
   mode catches open Supabase tables; it doesn't read policies or buckets.
+- **Your server's own checks.** When the browser reaches the data through your own server (Prisma, Drizzle and most plain
+  Postgres apps), the server's code decides who sees what. Data Map lists the columns and gives you a prompt that has
+  your coding agent list every route that reads them.
 - **Code built at run time**: a table name made from a variable, or SQL inside `EXECUTE`. A `DO` block that only loops
   over a list written in it is worked out exactly. Dynamic SQL that can't let anyone new in (a trigger, a constraint, a
   dropped policy) is set aside. Anything else makes what it could change "unknown", and so do statements that don't
@@ -139,7 +149,8 @@ DATAMAP_SUPABASE_KEY=<your anon or publishable key> \
 
 ## Privacy rules
 
-- Reads only `.sql`, Firebase rules and JavaScript or TypeScript files. Never follows a symlink, skips
+- Reads only `.sql`, `.prisma`, Firebase rules and JavaScript or TypeScript files, and looks for the word "supabase" in
+  package lists, README files and HTML pages. Never follows a symlink, skips
   `node_modules`, `.git` and build folders, and stops at fixed limits (5,000 files, 4 MB per SQL or rules file,
   1 MB per code file, 64 MB in all). A folder inside the project that has its own `.git` (a git worktree of
   another branch, or a nested repository) is a separate project: it is skipped and named on stderr, so another

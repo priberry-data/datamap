@@ -1,7 +1,7 @@
 {
   "name": "@priberry/datamap",
-  "version": "0.2.1",
-  "description": "What personal data your Supabase or Firebase app holds, where, and who can read it. Reads files; never runs code or reads values.",
+  "version": "0.3.0",
+  "description": "What personal data your Supabase, Firebase, Prisma or Drizzle app holds, where, and who can read it. Reads files; never runs code or reads values.",
   "keywords": [
     "supabase",
     "firebase",
