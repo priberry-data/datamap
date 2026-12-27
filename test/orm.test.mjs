@@ -144,3 +144,12 @@ test("a dash and a typed name is ordered by time but never proves a narrow answe
   const r = await mapTree({ "supabase/migrations/20250601000000_a.sql": OPEN, "supabase/migrations/20250701000000-lock.sql": "drop policy p on public.customers;" });
   assert.ok(["unknown", "anyone"].includes(find(r, "customers").reach), find(r, "customers").reach);
 });
+
+test("a Prisma app on Supabase: turn Row Level Security on with no policy, unless the browser reads the table too", async () => {
+  const app = { "README.md": "Prisma with a Supabase database", "prisma/schema.prisma": PRISMA, "prisma/migrations/20250101000000_init/migration.sql": SQL };
+  const only = await mapTree(app);
+  assert.equal(find(only, "users").reach, "anyone");
+  assert.match(only.fixes[0].prompt, /through Prisma on the server.*add no policy/);
+  const both = await mapTree({ ...app, "src/a.ts": `const { data } = await supabase.from("users").select("email");` });
+  assert.match(both.fixes.find((f) => f.id.endsWith(".users")).prompt, /add a SELECT policy/);
+});

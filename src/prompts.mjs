@@ -40,8 +40,12 @@ export function fixPromptFor(e) {
     const pub = "If some columns really must be public, move only those into a separate view or table and leave the personal ones out.";
     const end = "Write the change as a new migration, show it to me before applying it, and then list who can read this " + kindWord + " afterwards.";
     const policies = policyNames(e);
+    const orm = ["Prisma", "Drizzle"].find((x) => e.sources.includes(`${x} schema`));
     if (e.kind === "view" && e.why.some((w) => /owner's rights/.test(w))) {
       text = `${head} The view runs with its owner's rights, so Row Level Security on its tables doesn't apply, and ${e.reach === "anyone" ? "anyone with the public anon key" : "any signed-in user"} can read every row through it. Recreate the view with (security_invoker = true) so the tables' own policies apply, or revoke select on it from anon and authenticated if the app doesn't read it from the browser. ${end}`;
+    } else if (e.reach === "anyone" && e.why.includes("Row Level Security is off") && orm && !e.sources.includes("app code")) {
+      // The app reads it through Prisma or Drizzle on the server: no browser needs a policy.
+      text = `${head} Row Level Security is off on it, so anyone with the public anon key can read every row. My app reads this table through ${orm} on the server, so the browser needs no way in. First check two things and tell me: that no browser code reads ${t} with the Supabase client, and that the database user in my server's connection string owns the table or can bypass Row Level Security (Supabase's own postgres user does). If both hold, turn Row Level Security on for ${t} and add no policy: my server keeps working and the public key gets nothing. If either doesn't, stop and tell me. ${end}`;
     } else if (e.reach === "anyone" && e.why.includes("Row Level Security is off")) {
       text = `${head} Row Level Security is off on it, so anyone with the public anon key can read every row. Turn Row Level Security on for ${t}, then ${ownerPolicy}. Don't add any policy for anon. ${pub} ${end}`;
     } else if (e.reach === "anyone") {
