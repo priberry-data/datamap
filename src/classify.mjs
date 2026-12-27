@@ -64,6 +64,8 @@ const RULES = [
   ["gov_id", H, "id", "proof"], ["gov_id", H, "kyc"], ["gov_id", M, "pan"], ["gov_id", M, "rg"], ["gov_id", M, "tin"],
   ["gov_id", M, "license", "number"], ["gov_id", M, "licence", "number"], ["gov_id", M, "id", "number"], ["gov_id", M, "id", "document"],
   ["gov_id", M, "identity", "number"],
+  ["gov_id", M, "id", "card"], ["gov_id", M, "identity", "card"], ["gov_id", H, "electoral", "card"], ["gov_id", H, "voter", "card"], ["gov_id", H, "cnic"], ["gov_id", H, "nin"], ["gov_id", H, "bvn"], ["gov_id", M, "nic"], ["gov_id", M, "identidade"],
+  ["gov_id", M, "document", "number"], ["gov_id", M, "numero", "documento"], ["gov_id", M, "numero", "de", "documento"],
   // payment or bank
   ["payment", H, "card", "number"], ["payment", H, "credit", "card"], ["payment", H, "debit", "card"], ["payment", H, "last4"],
   ["payment", H, "cvv"], ["payment", H, "cvc"], ["payment", H, "iban"], ["payment", H, "account", "number"], ["payment", H, "bank", "account"],
@@ -72,6 +74,7 @@ const RULES = [
   ["payment", H, "cuenta", "bancaria"], ["payment", H, "conta", "bancaria"], ["payment", H, "pix"], ["payment", H, "clabe"],
   ["payment", M, "bic"], ["payment", M, "stripe", "customer"], ["payment", L, "payment", "method"], ["payment", M, "billing"],
   ["payment", H, "numero", "conta"], ["payment", H, "numero", "cuenta"],
+  ["payment", H, "bank", "details"], ["payment", H, "bank", "info"], ["payment", H, "dados", "bancarios"], ["payment", H, "datos", "bancarios"],
   ["payment", M, "card"], ["payment", L, "salary"], ["payment", L, "income"],
   // health
   ["health", H, "diagnosis"], ["health", H, "medical"], ["health", H, "blood", "group"], ["health", H, "blood", "type"],
@@ -79,7 +82,7 @@ const RULES = [
   ["health", H, "medications"], ["health", H, "symptoms"], ["health", H, "symptom"], ["health", H, "disease"], ["health", H, "illness"],
   ["health", H, "health"], ["health", H, "disability"], ["health", H, "pregnancy"], ["health", H, "pregnant"], ["health", H, "hiv"],
   ["health", H, "diagnostico"], ["health", H, "saude"], ["health", H, "salud"], ["health", H, "bimari"], ["health", H, "therapy"],
-  ["health", H, "mental"], ["health", L, "condition"], ["health", M, "treatment"], ["health", L, "weight"], ["health", L, "height"],
+  ["health", H, "mental"], ["health", M, "clinical"], ["health", L, "condition"], ["health", M, "treatment"], ["health", L, "weight"], ["health", L, "height"],
   // location
   ["location", H, "latitude"], ["location", H, "longitude"], ["location", H, "lat"], ["location", H, "lng"], ["location", H, "lon"],
   ["location", H, "geolocation"], ["location", H, "geo"], ["location", H, "gps"], ["location", H, "coordinates"], ["location", H, "location"],
@@ -116,19 +119,25 @@ const NOT = {
   phone: ["image", "path", "banner", "group", "template", "layout", "app", "session"],
   email: ["config", "error", "quality", "confidence", "template", "resend", "scheduled", "domain"],
   location: ["storage", "accuracy"],
-  dob: ["style", "restriction", "building", "property", "pet", "animal", "account", "vehicle", "country"],
-  gov_id: ["supplier", "provider", "proveedor", "fornecedor", "company", "bar"],
-  health: ["expertise", "rating", "weather", "filter", "trigger", "road", "check", "title", "class", "key", "pest", "font", "score"],
+  dob: ["style", "restriction", "building", "property", "pet", "animal", "account", "vehicle", "country", "min", "max", "minima", "maxima", "minimum", "maximum", "months", "minutes", "seconds", "hours", "days", "depreciation", "rating", "level", "cache", "session"],
+  gov_id: ["invoice", "supplier", "provider", "proveedor", "fornecedor", "company", "bar"],
+  health: ["expertise", "rating", "weather", "filter", "trigger", "road", "check", "title", "class", "key", "pest", "font", "score", "path", "tread", "pressure", "battery", "server", "service", "system", "api", "device", "engine", "license", "licence", "trial"],
   credential: ["address", "concurrency", "note", "location", "content", "input", "ip"],
-  payment: ["health", "views", "style", "mode", "tier", "period", "cycle", "model", "discount", "next", "interval", "email", "phone", "address"],
+  payment: ["health", "views", "style", "mode", "tier", "period", "cycle", "model", "discount", "next", "interval", "email", "phone", "address", "key", "api", "license", "licence", "twitter", "qr", "gift"],
   name: ["arquivo", "archivo", "area", "processo", "setor", "insumo", "tela", "loja", "empresa", "branch", "group", "bot", "company", "produto", "producto"],
 };
+// "card" alone is a bank card only next to a word like these: sales by card, a card's layout and a report card are not.
+const CARD = new Set(["holder", "cardholder", "last", "four", "digits", "exp", "expiration", "data", "details", "info", "token", "encrypted", "masked"]);
+// billing_city and billing_contact_name are an address and a name, each with a label of its own.
+const BILLING_NOT = new Set(["name", "city", "state", "country", "zip", "postal", "street", "line1", "line2", "contact"]);
+// An age or a symptom in these tables is a pet's, a product's or a machine's.
+const THINGS = new Set(["pet", "pets", "animal", "animals", "product", "products", "item", "items", "character", "characters", "app", "apps", "vehicle", "vehicles", "car", "cars", "tyres", "device", "devices", "equipment", "machine", "machines", "repair", "repairs"]);
 // Names that end in a word from META_LAST and are still the data itself.
 const KEEP_WHOLE = [["blood", "type"]];
 const ID_KEEP = new Set(["national", "voter", "tax", "upi", "kyc", "aadhaar", "aadhar", "passport", "pan", "email", "mail", "e"]);
 
 const MEDICAL_TABLES = /patient|paciente|medical|health|dental|clinic|treatment|diagnos|symptom/;
-const PEOPLE_TABLES = /^(users?|profiles?|accounts?|staff|people|persons?|pessoas|personas|funcionarios?|empleados?|contact_(messages?|submissions?|requests?|forms?)|waitlist|waiting_list)$|(^|_)(customers?|clients?|members?|students?|patients?|employees?|contacts?|leads?|applicants?|candidates?|candidatos?|subscribers?|usuarios?|clientes?|pacientes?|alunos?|estudiantes?)$/;
+const PEOPLE_TABLES = /^(users?|profiles?|accounts?|staff|people|persons?|pessoas|personas|funcionarios?|empleados?|contact_(messages?|submissions?|requests?|forms?)|waitlist|waiting_list)$|(^|_)(customers?|clients?|members?|students?|patients?|employees?|contacts?|leads?|drivers?|riders?|passengers?|travell?ers?|guests?|donors?|volunteers?|applicants?|candidates?|candidatos?|subscribers?|usuarios?|clientes?|pacientes?|alunos?|estudiantes?)$/;
 
 export function words(name) {
   const s = String(name ?? "").slice(0, 200).normalize("NFD").replace(/\p{M}+/gu, "");
@@ -188,7 +197,8 @@ export function classifyColumn(name, type = null, tableName = null) {
         if (fam === "time" && category !== "dob") continue;
         // A uuid is a reference (votes.voter_id) or a one-time token, never a phone number or an ID card.
         if (fam === "uuid" && category !== "credential" && category !== "api_key") continue;
-        if (NOT[category]?.some((w) => ws.includes(w) && !run.includes(w))) continue;
+        // A pix_key is where the money goes; a pix_qr_code is one charge.
+        if (!(run[0] === "pix" && ws[ws.length - 1] === "key") && NOT[category]?.some((w) => ws.includes(w) && !run.includes(w))) continue;
         if (category === "credential" && run[0] === "pin" && hasRun(ws, ["pin", "code"])) continue;
         if (fam === "number" && ["email", "name", "credential", "api_key", "message", "health", "gov_id", "address"].includes(category) && !["pincode", "zip", "zipcode", "postcode", "cep"].some((w) => ws.includes(w))) continue;
         if (fam === "date" && !["dob", "health"].includes(category)) continue;
@@ -196,7 +206,14 @@ export function classifyColumn(name, type = null, tableName = null) {
         const professional = category === "gov_id" && /^licen[sc]e$/.test(run[0]) && !PEOPLE_TABLES.test(String(tableName ?? "").toLowerCase());
         // "condition" is a car's or a product's nearly everywhere (19 of 21 public apps); in a medical table it's the patient's.
         const medical = category === "health" && ["condition", "weight"].includes(run[0]) && MEDICAL_TABLES.test(String(tableName ?? "").toLowerCase());
-        add(category, professional ? "low" : medical ? "medium" : confidence, "name");
+        if (run.length === 1 && run[0] === "card" && ws.length > 1 && !ws.some((w) => CARD.has(w))) continue;
+        // id_card_number and aadhaar_card_number are ID cards.
+        if (category === "payment" && run[0] === "card" && /^(id|identity|electoral|voter|aadhaar|aadhar|pan|national)$/.test(ws[ws.indexOf("card") - 1] ?? "")) continue;
+        if (run[0] === "billing" && ws.some((w) => BILLING_NOT.has(w))) continue;
+        // "document_number" is a person's ID next to people or in a KYC table, and an invoice's or a file's elsewhere.
+        const paper = category === "gov_id" && /^(document|numero)$/.test(run[0]) && !PEOPLE_TABLES.test(String(tableName ?? "").toLowerCase()) && !/kyc|identit|verif/i.test(String(tableName ?? ""));
+        const thing = ["dob", "health"].includes(category) && words(tableName).some((w) => THINGS.has(w));
+        add(category, professional || paper || thing ? "low" : medical ? "medium" : confidence, "name");
       }
     }
   }

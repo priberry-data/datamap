@@ -93,3 +93,21 @@ test("guesses corrected after reading 389 more apps", () => {
   for (const [n, t, ty] of [["payment_method", "orders"], ["card_views", "agent_analytics"], ["card_style", "profiles"], ["billing_mode", "patients"], ["billing_tier", "subscriptions"], ["condition", "products"], ["vehicle_condition", "booking_forms"], ["interior_kitchen_condition", "inspection_reports"], ["weight", "products"], ["health_rating", "products"], ["health_expertise", "agent_profiles"], ["kitchen_age_style", "inspection_reports"], ["building_age_years", "properties", "int4"], ["pet_age", "bookings", "int4"], ["age_restriction", "events"], ["country_of_birth", "people"], ["license_number", "doctors"], ["bar_license_number", "lawyer_profiles"], ["supplier_rut", "purchases"], ["voter_id", "reputation_votes", "uuid"]]) assert.deepEqual(sure(n, t, ty), [], `${t}.${n}`);
   for (const [n, t, c, ty] of [["blood_type", "donors", "health"], ["condition", "dental_charts", "health"], ["weight", "patients", "health"], ["health_card_no", "orders", "health"], ["dates_of_birth", "families", "dob"], ["birth_year", "people", "dob", "int4"], ["age", "users", "dob", "int4"], ["patient_age", "cases", "dob", "int4"], ["identity_number", "customers", "gov_id"], ["voter_id", "citizens", "gov_id"], ["driver_license", "applications", "gov_id"], ["license_number", "customers", "gov_id"], ["numero_conta", "contas", "payment"], ["card_last4", "payments", "payment"], ["reset_token", "users", "credential", "uuid"]]) assert.ok(sure(n, t, ty).includes(c), `${t}.${n}`);
 });
+
+test("read against 292 hand-checked columns and 95,000 names from 556 public apps (28 Dec 2026)", () => {
+  const got = (name, table = null, type = null) => classifyColumn(name, type, table).map((c) => `${c.category}:${c.confidence}`).join(" ");
+  // IDs and bank details that had no label
+  assert.equal(got("license_number", "drivers"), "gov_id:medium");
+  for (const n of ["seller_cnic", "nin", "bvn"]) assert.equal(got(n), "gov_id:high", n);
+  for (const n of ["nic_number", "identidade", "id_card_photos", "id_card_number"]) assert.equal(got(n), "gov_id:medium", n);
+  assert.equal(got("document_number", "kyc_verifications"), "gov_id:medium");
+  assert.equal(got("document_number", "invoices"), "gov_id:low");
+  for (const n of ["bank_details", "dados_bancarios", "pix_key", "card_number"]) assert.equal(got(n), "payment:high", n);
+  assert.equal(got("card_holder"), "payment:medium");
+  assert.equal(got("clinical_data", "patients"), "health:medium");
+  // words about something else
+  for (const n of ["idade_minima", "casting_age_max", "age_months", "session_max_age_minutes", "card_sales", "twitter_card", "comp_card_layout", "gift_card_code", "pix_qr_code", "tread_depth_health", "healthPath", "medical_license_url", "billing_country"]) assert.doesNotMatch(got(n), /dob|payment|health/, n);
+  assert.equal(got("anthropic_api_key_last4"), "api_key:high");
+  assert.equal(got("age", "pets"), "dob:low");
+  assert.equal(got("age", "patients"), "dob:medium");
+});
