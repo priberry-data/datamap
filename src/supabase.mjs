@@ -21,10 +21,16 @@ export function isAppliedPath(p) {
   return (/(^|\/)supabase\/migrations\/[^/]+$/.test(p) && isMigrationName(p)) || /(^|\/)supabase\/schemas\/.+\.sql$/.test(p);
 }
 
+// A dash and a typed name (20250610120000-add-orders.sql): the CLI skips such a file, so it is never proof of an
+// answer (isAppliedPath stays false), but its time still says where its statements belong among the others.
+const TIMED = /^[0-9]{14}-[^/]*\.sql$/;
+const inMigrations = (p) => /(^|\/)supabase\/migrations\/[^/]+$/.test(p);
+const base = (p) => p.slice(p.lastIndexOf("/") + 1);
+
 export function orderSqlFiles(paths) {
-  const mig = paths.filter((p) => /(^|\/)supabase\/migrations\/[^/]+$/.test(p) && isMigrationName(p));
-  const rest = paths.filter((p) => !mig.includes(p)).sort(compareBytes);
-  return [...sortMigrations(mig), ...rest];
+  const mig = paths.filter((p) => inMigrations(p) && (isMigrationName(p) || TIMED.test(base(p))));
+  const set = new Set(mig);
+  return [...sortMigrations(mig), ...paths.filter((p) => !set.has(p)).sort(compareBytes)];
 }
 
 export function buildSupabaseModel(parsed) {
