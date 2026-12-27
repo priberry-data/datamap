@@ -5,6 +5,7 @@ import { classifyColumn, classifyContainerName, CATEGORY_ORDER } from "./classif
 import { supabaseFromCode, orderSqlFiles } from "./supabase.mjs";
 import { parseRulesFile, parseRtdbRules } from "./firebase.mjs";
 import { readAppCode } from "./appcode.mjs";
+import { parsePrisma, signOfSupabase } from "./orm.mjs";
 import { reachText, REACH_ORDER, anyOf as anyOfLevels } from "./reach.mjs";
 import { fixPromptFor } from "./prompts.mjs";
 import { VERSION } from "./version.mjs";
@@ -60,13 +61,23 @@ export async function ensureParser(wasm) {
 }
 
 // files: [{ path, kind: "sql" | "rules" | "code", text }]; unread: [{ path, kind, reason }]
+// Postgres, or a provider the file doesn't name: only those can be Supabase's database.
+const maybePostgres = (p) => p == null || /^(postgres(ql)?|cockroachdb)$/.test(p);
+const NO_SUPABASE = "nothing in these files points to Supabase, so your own server's code decides who can read it, and Data Map doesn't work that out";
+const dirOf = (p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/") + 1) : "");
+
 export async function buildMap({ files, unread = [], capped = null, dir = "." }, options = {}) {
   await ensureParser(options.wasm);
-  const sqlFiles = files.filter((f) => f.kind === "sql");
+  const prisma = files.filter((f) => f.kind === "schema").map((f) => ({ path: f.path, ...parsePrisma(f.path, f.text) }));
+  // A Prisma project on MySQL, SQLite or MongoDB: its migrations aren't Postgres, and its schema names every column.
+  // Two schemas can share a folder; if either could be Postgres, the migrations are read.
+  const other = prisma.filter((p) => p.provider && !maybePostgres(p.provider)).map((p) => dirOf(p.path));
+  const otherDb = other.filter((d) => !prisma.some((p) => dirOf(p.path) === d && p.provider && maybePostgres(p.provider))).map((d) => `${d}migrations/`);
+  const sqlFiles = files.filter((f) => f.kind === "sql" && !otherDb.some((d) => f.path.startsWith(d)));
   const byPath = new Map(sqlFiles.map((f) => [f.path, f.text]));
   const notes = [];
   const unreadSql = unread.filter((u) => u.kind === "sql").map((u) => u.path);
-  const hidden = files.map((f) => ({ file: f.path, line: findBidi(f.text) })).filter((h) => h.line);
+  const hidden = files.filter((f) => f.kind !== "manifest").map((f) => ({ file: f.path, line: findBidi(f.text) })).filter((h) => h.line);
   if (hidden.length) notes.push({ code: "hidden-text", count: hidden.length, where: hidden.slice(0, 20) });
   const parsed = orderSqlFiles([...byPath.keys()]).map((p) => parseSqlFile(p, byPath.get(p)));
   const sb = supabaseFromCode(parsed, { unreadSql, texts: byPath });
@@ -107,6 +118,26 @@ export async function buildMap({ files, unread = [], capped = null, dir = "." },
     if (!seen.has(k)) seen.set(k, onlyFromCode("table", t.schema, t.name, t.at, "app code"));
     addCols(seen.get(k), [...t.columns].map((name) => ({ name })), "app code");
   }
+  // Prisma and Drizzle schemas: columns, never an answer about who can read them.
+  // Several files can hold one Prisma schema (a folder of them); the provider is in one of them.
+  const provider = prisma.find((p) => p.provider)?.provider ?? null;
+  const orm = [
+    ...prisma.flatMap((p) => p.tables.map((t) => ({ ...t, provider: p.provider ?? provider, src: "Prisma schema" }))),
+    ...app.drizzle.map((t) => ({ ...t, src: "Drizzle schema" })),
+  ];
+  for (const t of orm) {
+    const k = maybePostgres(t.provider) ? `${t.schema}\u0000${t.name}` : `\u0000${t.provider}\u0000${t.name}`;
+    if (!seen.has(k)) {
+      seen.set(k, { ...onlyFromCode(t.kind, t.schema, t.name, t.at, t.src), why: [`only the ${t.src} names it, and that doesn't say who can read it. On Supabase, a table made this way has Row Level Security off until someone turns it on`] });
+      if (!maybePostgres(t.provider)) Object.assign(seen.get(k), { platform: "database", schema: null, viaFunctions: [], why: [`it is in a ${t.provider} database, so your own server's code decides who can read it, and Data Map doesn't work that out`] });
+    }
+    addCols(seen.get(k), t.columns, t.src);
+  }
+  // "Anyone with the public key" is an answer about Supabase's API. With no sign of Supabase it would be a claim about
+  // a key this app doesn't have, so the answer is unknown. Files left unread at a limit could hold the sign.
+  const supabase = options.supabase || capped || app.types.size || signOfSupabase(files);
+  if (!supabase) for (const e of seen.values()) if (e.platform === "supabase") Object.assign(e, { platform: "database", reach: "unknown", why: [NO_SUPABASE], evidence: [], viaFunctions: [] });
+  if ([...seen.values()].some((e) => e.platform === "database")) notes.push({ code: supabase ? "other-database" : "no-supabase", count: 1, where: [] });
   for (const e of seen.values()) {
     delete e._src;
     entries.push(entry({ ...e, tableName: e.name }));
@@ -178,11 +209,12 @@ export async function buildMap({ files, unread = [], capped = null, dir = "." },
     mode: "code",
     dir,
     read: {
-      files: files.length,
-      sql: sqlFiles.length,
+      files: files.filter((f) => f.kind !== "manifest").length,
+      sql: files.filter((f) => f.kind === "sql").length,
       rules: rulesFiles.length,
-      code: files.length - sqlFiles.length - rulesFiles.length,
-      unread: unread.map((u) => ({ path: u.path, kind: u.kind, reason: u.reason })),
+      schema: prisma.length,
+      code: files.filter((f) => f.kind === "code").length,
+      unread: unread.filter((u) => u.kind !== "manifest").map((u) => ({ path: u.path, kind: u.kind, reason: u.reason })),
       capped,
     },
     entries,

@@ -27,13 +27,14 @@ Usage
   datamap [folder] --sarif               findings as SARIF 2.1.0 (for code scanning)
   datamap [folder] --md report.md        write a Markdown report
   datamap [folder] --fail-on <level>     exit 1 if personal data is readable by: anyone, signed-in or unknown (and wider)
+  datamap [folder] --supabase            the database is on Supabase, though nothing in the folder says so
   datamap [folder] --live --mine --url https://<project>.supabase.co --key <public anon or publishable key>
                                          your own Supabase project only: ask each table the code names for a row
                                          count with the public key (never rows). The key can also come from
                                          DATAMAP_SUPABASE_KEY, the address from DATAMAP_SUPABASE_URL.
 
-Reads supabase/migrations and other .sql files, firestore.rules, storage.rules, database.rules.json, generated
-Supabase types and the app's own code. Every data label is a guess from a name; Data Map never reads a value.
+Reads supabase/migrations and other .sql files, Prisma and Drizzle schemas, firestore.rules, storage.rules,
+database.rules.json, generated Supabase types and the app's own code. Every data label is a guess from a name; Data Map never reads a value.
 Secret keys (service_role, sb_secret_) are refused.
 
 Exit codes: 0 map made; 1 --fail-on matched; 2 usage error, refused input, or a folder that
@@ -58,6 +59,7 @@ async function main() {
         md: { type: "string" },
         live: { type: "boolean" },
         mine: { type: "boolean" },
+        supabase: { type: "boolean" },
         url: { type: "string" },
         key: { type: "string" },
         "fail-on": { type: "string" },
@@ -103,9 +105,9 @@ async function main() {
     const shown = walked.nested.slice(0, 5).join(", ") + (walked.nested.length > 5 ? `, and ${walked.nested.length - 5} more` : "");
     process.stderr.write(`Skipped ${walked.nested.length} folder${walked.nested.length === 1 ? "" : "s"} with their own git checkout (separate projects or worktrees): ${shown}. Run Data Map on one directly to map it.\n`);
   }
-  if (!(walked.files.size ?? walked.files.length) && !walked.unread?.length) fail("no SQL, rules or code files were found in this folder, so nothing was mapped. Give the folder that holds your app");
+  if (![...walked.files, ...(walked.unread ?? [])].some((f) => f.kind !== "manifest")) fail("no SQL, rules, Prisma or code files were found in this folder, so nothing was mapped. Give the folder that holds your app");
   const display = path.isAbsolute(dirArg) ? path.basename(walked.root) || "." : dirArg.split(path.sep).join("/");
-  const result = await buildMap({ files: walked.files, unread: walked.unread, capped: walked.capped, dir: display });
+  const result = await buildMap({ files: walked.files, unread: walked.unread, capped: walked.capped, dir: display }, { supabase: !!(o.supabase || o.live) });
 
   if (o.live) {
     const tables = result.entries.filter((e) => e.platform === "supabase" && (e.kind === "table" || e.kind === "view")).map((e) => ({ schema: e.schema ?? "public", name: e.name }));

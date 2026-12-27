@@ -80,7 +80,7 @@ export function render(result, { color = false } = {}) {
   const d = (t) => (color ? `\x1b[2m${t}\x1b[22m` : t);
   const L = [];
   const r = result.read;
-  L.push(b(`Data Map ${VERSION}`) + d(` · ${s(result.dir)} · read ${r.files} file${r.files === 1 ? "" : "s"} (${r.sql} SQL, ${r.rules} rules, ${r.code} code); ran none of it`));
+  L.push(b(`Data Map ${VERSION}`) + d(` · ${s(result.dir)} · read ${r.files} file${r.files === 1 ? "" : "s"} (${r.sql} SQL, ${r.rules} rules, ${r.schema ? `${r.schema} Prisma, ` : ""}${r.code} code); ran none of it`));
   if (result.live) L.push(d(`Live: asked ${result.live.asked} table${result.live.asked === 1 ? "" : "s"} for a row count with the public key; no rows were requested.`));
   L.push("");
   for (const line of headline(result)) L.push(line);
@@ -122,7 +122,8 @@ export function render(result, { color = false } = {}) {
 export function cantSee(result) {
   const out = [];
   out.push("Every data label is a guess from a column or folder name. Data Map never reads a value.");
-  out.push(result.live ? "Rules changed in the dashboard show up only for the tables live mode asked about." : "Rules changed in the Supabase or Firebase dashboard aren't in your files: run live mode on your own project (--live --mine) for Supabase tables.");
+  const hosted = result.entries.some((e) => e.platform !== "database") || !result.entries.length;
+  if (hosted) out.push(result.live ? "Rules changed in the dashboard show up only for the tables live mode asked about." : "Rules changed in the Supabase or Firebase dashboard aren't in your files: run live mode on your own project (--live --mine) for Supabase tables.");
   if (result.entries.some((e) => e.reach === "members")) out.push("Who passes a check: Data Map sees that the rule looks the caller up, not who is on the list or whether someone can add themselves to it.");
   const unread = result.read.unread.filter((u) => u.kind !== "code");
   if (unread.length) out.push(`${unread.length} SQL or rules file${unread.length > 1 ? "s" : ""} couldn't be read (${unread.slice(0, 4).map((u) => `${s(u.path)}: ${u.reason}`).join("; ")}${unread.length > 4 ? "; ..." : ""}). Anything they could change is shown as unknown.`);
@@ -137,6 +138,8 @@ export function cantSee(result) {
       "code-unparsed": `${n.count} code file${n.count > 1 ? "s" : ""} couldn't be parsed (${where}); table names in them weren't collected.`,
       "rules-unparsed": `Part of a rules file couldn't be read (${where}). Paths it could change are shown as unknown.`,
       "hidden-text": `Hidden characters (bidi controls or invisible text) are in ${n.count} file${n.count > 1 ? "s" : ""} (${where}). They can make code read differently from how it runs.`,
+      "no-supabase": "Nothing in this folder points to Supabase, so Data Map gives no answer about who can read its tables. If the database is on Supabase, run it again with --supabase.",
+      "other-database": "Tables in a database that isn't Postgres are listed with their columns only: who can read them is up to your server's code.",
       "bucket-unreadable": `A storage bucket is created from a query Data Map couldn't read (${where}).`,
       "left-out": [n.temp ? `${n.temp} TEMP table${n.temp > 1 ? "s" : ""} (from one-off scripts; they last one session and the API never serves them)` : "", n.test ? `${n.test} table${n.test > 1 ? "s" : ""} first created in a test folder` : ""].filter(Boolean).join(" and ") + " left out of the map.",
     }[n.code];
@@ -176,7 +179,7 @@ export function toMarkdown(result) {
   const L = [];
   L.push(`# Data Map report`);
   L.push("");
-  L.push(`Data Map ${VERSION}. Folder: ${md(result.dir)}. Read ${result.read.files} files (${result.read.sql} SQL, ${result.read.rules} rules, ${result.read.code} code). No code was run.${result.live ? ` Live: ${result.live.asked} tables asked for a row count with the public key; no rows were requested.` : ""}`);
+  L.push(`Data Map ${VERSION}. Folder: ${md(result.dir)}. Read ${result.read.files} file${result.read.files === 1 ? "" : "s"} (${result.read.sql} SQL, ${result.read.rules} rules, ${result.read.schema ? `${result.read.schema} Prisma, ` : ""}${result.read.code} code). No code was run.${result.live ? ` Live: ${result.live.asked} tables asked for a row count with the public key; no rows were requested.` : ""}`);
   L.push("");
   for (const line of headline(result)) L.push(md(line));
   L.push("");

@@ -6,6 +6,7 @@
 //              and the keys of objects passed to setDoc / addDoc / updateDoc / set / update / push next to them.
 // Only string literals count. A table name built at run time is not followed.
 import { parseTs } from "./rolelock.mjs";
+import { drizzleTable } from "./orm.mjs";
 
 const MAX_NODES = 400000;
 
@@ -101,7 +102,7 @@ const FILTERS = new Set(["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike",
 
 // -> { supabaseTables: Map<"schema.name", {schema, name, columns:Set, at}>, buckets: Map, firestore: Map, rtdb: Map, types: Map, unparsed }
 export function readAppCode(files) {
-  const out = { tables: new Map(), buckets: new Map(), firestore: new Map(), rtdb: new Map(), types: new Map(), unparsed: [] };
+  const out = { tables: new Map(), buckets: new Map(), firestore: new Map(), rtdb: new Map(), types: new Map(), drizzle: [], unparsed: [] };
   const table = (schema, name, at) => {
     const key = `${schema ?? "public"}\u0000${name}`;
     if (!out.tables.has(key)) out.tables.set(key, { schema: schema ?? "public", name, columns: new Set(), at });
@@ -114,7 +115,7 @@ export function readAppCode(files) {
   for (const f of files) {
     if (!/\.(m|c)?[jt]sx?$/.test(f.path)) continue;
     // Cheap test first: most files never touch a database.
-    if (!/\.from\(|collection\(|\bdoc\(|\bref\(|Tables|\.collection\(/.test(f.text)) continue;
+    if (!/\.from\(|collection\(|\bdoc\(|\bref\(|Tables|\.collection\(|\b(pg|mysql|sqlite)Table\b|\.table\(/.test(f.text)) continue;
     const r = parseTs(f.path.replace(/\.cjs$/, ".js").replace(/\.cts$/, ".ts"), f.text);
     if (!r.ok) {
       out.unparsed.push({ file: f.path, line: r.line ?? null, code: r.code });
@@ -125,6 +126,13 @@ export function readAppCode(files) {
       if (n.type === "CallExpression" || n.type === "OptionalCallExpression") {
         const name = propName(n.callee);
         const callee = n.callee;
+        const dz = drizzleTable(n, strVal);
+        if (dz) {
+          // const hr = pgSchema("hr"); hr.table("staff", { ... })
+          const owner = callee?.type === "MemberExpression" && callee.object?.type === "Identifier" ? callee.object.name : null;
+          const schema = owner ? [...f.text.matchAll(/([A-Za-z_$][\w$]*)\s*=\s*pgSchema\(\s*["'`]([^"'`]+)["'`]\s*\)/g)].find((m) => m[1] === owner)?.[2] : null;
+          out.drizzle.push({ kind: "table", schema: schema ?? "public", ...dz, at: at(n) });
+        }
         // Supabase query builder
         if (name && (callee?.type === "MemberExpression" || callee?.type === "OptionalMemberExpression")) {
           if (name === "from" && strVal(n.arguments[0]) != null) {

@@ -1,6 +1,6 @@
 // Read a project folder without running anything in it.
-// - Only files Data Map reads are opened: *.sql, Firebase rules files, firebase.json, and JavaScript or TypeScript
-//   source. Symlinks are never followed; each file is opened with O_NOFOLLOW where the OS has it (Rolelock's
+// - Only files Data Map reads are opened: *.sql, *.prisma, Firebase rules files, firebase.json, JavaScript or TypeScript
+//   source, and (only to look for the word "supabase") package manifests, README files and HTML pages. Symlinks are never followed; each file is opened with O_NOFOLLOW where the OS has it (Rolelock's
 //   readBoundedBytes) and must be a regular file.
 // - node_modules, .git and build output folders are skipped. Caps on entries, files, bytes per file and in total.
 // - Text is UTF-8 (a BOM is dropped) or UTF-16 with a BOM. Anything else is not read and is listed as unread.
@@ -22,11 +22,16 @@ export class WalkError extends Error {
   }
 }
 
+// Read only for a sign that the project uses Supabase (src/orm.mjs): nothing else is taken from them.
+const MANIFEST = /^(package\.json|deno\.jsonc?|pubspec\.yaml|requirements[\w.-]*\.txt|pyproject\.toml|pipfile|go\.mod|gemfile|composer\.json|cargo\.toml|package\.swift|build\.gradle(\.kts)?|readme(\.\w+)?|[^/]*\.html?)$/i;
+
 export function kindOf(rel) {
   const base = rel.slice(rel.lastIndexOf("/") + 1);
   if (/\.sql$/i.test(base)) return "sql";
+  if (/\.prisma$/i.test(base)) return "schema";
   if (RULE_FILES.has(base) || /\.rules$/i.test(base)) return "rules";
   if (CODE.test(base) && !/\.min\.js$/i.test(base)) return "code";
+  if (MANIFEST.test(base)) return "manifest";
   return null;
 }
 
@@ -103,7 +108,7 @@ export function walkProject(rootArg, limits = LIMITS) {
   }
   found.sort((a, b) => compareBytes(a.rel, b.rel));
   // SQL and rules first: they decide who can read what, so they get the byte budget before app code does.
-  const order = { sql: 0, rules: 1, code: 2 };
+  const order = { sql: 0, rules: 1, schema: 2, code: 3, manifest: 4 };
   found.sort((a, b) => order[a.kind] - order[b.kind] || compareBytes(a.rel, b.rel));
   for (const f of found) {
     if (files.length >= limits.maxFiles) {
@@ -111,7 +116,7 @@ export function walkProject(rootArg, limits = LIMITS) {
       capped = capped ?? "files";
       continue;
     }
-    const max = f.kind === "code" ? limits.maxCodeBytes : limits.maxSqlBytes;
+    const max = f.kind === "code" || f.kind === "manifest" ? limits.maxCodeBytes : limits.maxSqlBytes;
     let size = 0;
     try {
       size = fs.lstatSync(f.abs).size;
