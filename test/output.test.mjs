@@ -157,3 +157,16 @@ test("the prompt for an open bucket keeps profile pictures public and checks the
   assert.match(text, /leave the bucket public, tell me so, and stop there\. Otherwise make the bucket private/);
   assert.match(text, /First look at the paths my app uploads to/);
 });
+
+test("a table without Row Level Security: the prompt looks at its old policies before the lock goes on", async () => {
+  // Policies do nothing while Row Level Security is off, then start working when it is turned on.
+  const first = /First list the policies the table already has\..*drop each one that lets in more people than it should\. Then turn Row Level Security on/;
+  const t = "create table public.members (id uuid primary key, user_id uuid, contact_email text, phone text);\n";
+  const prompt = async (tree) => (await mapTree(tree)).fixes.find((f) => f.id.endsWith(".members")).prompt;
+  assert.match(await prompt({ "supabase/migrations/1_a.sql": t }), first); // anyone
+  const signedIn = await prompt({ "supabase/migrations/1_a.sql": t + "revoke all on public.members from anon;\n" });
+  assert.match(signedIn, /any signed-in user can read every row/);
+  assert.match(signedIn, first);
+  const locked = await prompt({ "supabase/migrations/1_a.sql": t + "alter table public.members enable row level security;\ncreate policy a on public.members for select using (true);" });
+  assert.doesNotMatch(locked, first); // Row Level Security is already on: the prompt names the open policy instead
+});

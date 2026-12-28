@@ -149,7 +149,7 @@ test("a Prisma app on Supabase: turn Row Level Security on with no policy, unles
   const app = { "README.md": "Prisma with a Supabase database", "prisma/schema.prisma": PRISMA, "prisma/migrations/20250101000000_init/migration.sql": SQL };
   const only = await mapTree(app);
   assert.equal(find(only, "users").reach, "anyone");
-  assert.match(only.fixes[0].prompt, /through Prisma on the server.*add no policy/);
+  assert.match(only.fixes[0].prompt, /through Prisma on the server.*drop any policy the table already has.*add no policy/);
   const both = await mapTree({ ...app, "src/a.ts": `const { data } = await supabase.from("users").select("email");` });
   assert.match(both.fixes.find((f) => f.id.endsWith(".users")).prompt, /add a SELECT policy/);
 });
