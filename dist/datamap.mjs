@@ -6113,13 +6113,15 @@ function sortMigrations(names) {
   return [...names].sort((a, b) => compareBytes(baseName(a), baseName(b)) || compareBytes(a, b));
 }
 function isMigrationName(file) {
-  return MIGRATION_NAME.test(file.slice(file.lastIndexOf("/") + 1));
+  const name = file.slice(file.lastIndexOf("/") + 1);
+  return MIGRATION_NAME.test(name) || LOVABLE_NAME.test(name);
 }
-var MIGRATION_NAME, baseName, PROJECT_DIRS, PROJECT_FILES, DEPLOY_SPELLING, IN_ROOT_SPELLING, CASE_EXPECTED;
+var MIGRATION_NAME, LOVABLE_NAME, baseName, PROJECT_DIRS, PROJECT_FILES, DEPLOY_SPELLING, IN_ROOT_SPELLING, CASE_EXPECTED;
 var init_projects = __esm({
   "src/rolelock-src/core/projects.mjs"() {
     init_util();
     MIGRATION_NAME = /^([0-9]+)_(.*)\.sql$/;
+    LOVABLE_NAME = /^([0-9]{14})-(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})?\.sql$/;
     baseName = (p) => p.slice(p.lastIndexOf("/") + 1);
     PROJECT_DIRS = /* @__PURE__ */ new Set(["migrations", "functions", "schemas"]);
     PROJECT_FILES = /* @__PURE__ */ new Set(["config.toml", "config.jsonc", "config.json", "seed.sql"]);

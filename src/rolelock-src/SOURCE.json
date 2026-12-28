@@ -1,12 +1,12 @@
 {
   "from": "https://github.com/priberry-data/rolelock",
-  "release": "v0.1.2",
-  "commit": "866ee5b0233593941f92d61f20d7c7c1554f6019",
+  "release": "v0.1.5",
+  "commit": "8dbef3f3564647c57d751758879cb20ca1efee6b",
   "license": "Apache-2.0",
   "files": {
     "core/ids.mjs": "c585641b7494592bd2ddcc904e3628ecde9f4e55f8fa7f12ee2901b03e5953ff",
     "core/privileged.mjs": "c5eab4a138fa1f85ba6f941ffc5524fa7fdf0baa698ac08ed03bfda53860cb0c",
-    "core/projects.mjs": "f64130b5f45fe8bd1e01483b795c4147cda76a5f5084ed74aa4607a0d93c1dd3",
+    "core/projects.mjs": "2c83e53b30ff3c88f0ad51d9111ecb6834981e8e6703b0a03b791425dcb0d023",
     "core/prompts.mjs": "30c58d3fdaef8f070a3ab02a58bb34cd997ed9cd8de14aeb612f9701dcccf018",
     "core/sql/ast.mjs": "8d91ec41db92ab7037e143a5b82d4510740037b6755ffadf344c0d3eacf4a41e",
     "core/sql/derive.mjs": "9506e4ddddda6e2b62fbfa4b20321d994bee2c92cad42b66e7d95b76854d30b9",
