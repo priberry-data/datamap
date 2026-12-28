@@ -42,7 +42,7 @@ export function fixPromptFor(e) {
     const policies = policyNames(e);
     // Policies do nothing while Row Level Security is off and start to work when it goes on, so an old open one keeps the table open.
     const oldRules = "First list the policies the table already has. They do nothing now but start working once Row Level Security is on, so drop each one that lets in more people than it should. Keep any marked restrictive: they only tighten access.";
-    const writes = "If the browser adds, changes or deletes rows in it, add policies for those too, limited to the user's own rows, or they stop working.";
+    const writes = "If the browser adds, changes or deletes rows in it, add policies for those too, limited to the user's own rows, or they stop working. If a form adds rows without signing in, let one policy allow only adding them.";
     const orm = ["Prisma", "Drizzle"].find((x) => e.sources.includes(`${x} schema`));
     if (e.kind === "view" && e.why.some((w) => /owner's rights/.test(w))) {
       text = `${head} The view runs with its owner's rights, so Row Level Security on its tables doesn't apply, and ${e.reach === "anyone" ? "anyone with the public anon key" : "any signed-in user"} can read every row through it. Recreate the view with (security_invoker = true) so the tables' own policies apply, or revoke select on it from anon and authenticated if the app doesn't read it from the browser. ${end}`;
@@ -50,7 +50,7 @@ export function fixPromptFor(e) {
       // The app reads it through Prisma or Drizzle on the server: no browser needs a policy.
       text = `${head} Row Level Security is off on it, so anyone with the public anon key can read every row. My app reads this table through ${orm} on the server, so the browser needs no way in. First check two things and tell me: that no browser code reads ${t} with the Supabase client, and that the database user in my server's connection string owns the table or can bypass Row Level Security (Supabase's own postgres user does). If both hold, drop any policy the table already has (it would start working), turn Row Level Security on for ${t} and add no policy: my server keeps working and the public key gets nothing. If either doesn't, stop and tell me. ${end}`;
     } else if (e.reach === "anyone" && e.why.includes("Row Level Security is off")) {
-      text = `${head} Row Level Security is off on it, so anyone with the public anon key can read every row. ${oldRules} Then turn Row Level Security on for ${t} and ${ownerPolicy}. ${writes} Don't add any policy for anon. ${pub} ${end}`;
+      text = `${head} Row Level Security is off on it, so anyone with the public anon key can read every row. ${oldRules} Then turn Row Level Security on for ${t} and ${ownerPolicy}. ${writes} Don't add a policy that lets anon read. ${pub} ${end}`;
     } else if (e.reach === "anyone") {
       text = `${head} A SELECT policy${policies.length ? ` (${policies.join(", ")})` : ""} lets anyone with the public anon key read every row. Replace it: ${ownerPolicy}, and give anon no SELECT policy. ${pub} ${end}`;
     } else if (e.reach === "signed-in") {

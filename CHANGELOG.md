@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 (28 December 2026)
+
+- Fixed: the prompt for a table without Row Level Security could leave it open. Old policies do nothing while it is off, and start
+  working when it is turned on, so one that lets everyone in keeps the table readable. The prompt now says to look at those first. It
+  also keeps forms and other writes from the browser working.
+- The prompts say to grant a new table only to the roles that read it. New Supabase tables may start with no access at all.
+
 ## 0.3.0 (28 December 2026)
 
 - Fixed: Data Map said "anyone with the public key" about apps that have no public key. It took every database for a
