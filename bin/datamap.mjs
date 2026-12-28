@@ -107,7 +107,7 @@ async function main() {
   }
   if (![...walked.files, ...(walked.unread ?? [])].some((f) => f.kind !== "manifest")) fail("no SQL, rules, Prisma or code files were found in this folder, so nothing was mapped. Give the folder that holds your app");
   const display = path.isAbsolute(dirArg) ? path.basename(walked.root) || "." : dirArg.split(path.sep).join("/");
-  const result = await buildMap({ files: walked.files, unread: walked.unread, capped: walked.capped, dir: display }, { supabase: !!(o.supabase || o.live) });
+  const result = await buildMap({ files: walked.files, unread: walked.unread, capped: walked.capped, dir: display, root: walked.root }, { supabase: !!(o.supabase || o.live) });
 
   if (o.live) {
     const tables = result.entries.filter((e) => e.platform === "supabase" && (e.kind === "table" || e.kind === "view")).map((e) => ({ schema: e.schema ?? "public", name: e.name }));

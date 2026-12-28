@@ -1,6 +1,7 @@
 // Read a project folder without running anything in it.
 // - Only files Data Map reads are opened: *.sql, *.prisma, Firebase rules files, firebase.json, JavaScript or TypeScript
-//   source, and (only to look for the word "supabase") package manifests, README files and HTML pages. Symlinks are never followed; each file is opened with O_NOFOLLOW where the OS has it (Rolelock's
+//   source, and (only to look for the word "supabase") package manifests, README files, example
+//   env files (never .env itself), pages and source in other languages. Symlinks are never followed; each file is opened with O_NOFOLLOW where the OS has it (Rolelock's
 //   readBoundedBytes) and must be a regular file.
 // - node_modules, .git and build output folders are skipped. Caps on entries, files, bytes per file and in total.
 // - Text is UTF-8 (a BOM is dropped) or UTF-16 with a BOM. Anything else is not read and is listed as unread.
@@ -23,7 +24,7 @@ export class WalkError extends Error {
 }
 
 // Read only for a sign that the project uses Supabase (src/orm.mjs): nothing else is taken from them.
-const MANIFEST = /^(package\.json|deno\.jsonc?|pubspec\.yaml|requirements[\w.-]*\.txt|pyproject\.toml|pipfile|go\.mod|gemfile|composer\.json|cargo\.toml|package\.swift|build\.gradle(\.kts)?|readme(\.\w+)?|[^/]*\.html?)$/i;
+const MANIFEST = /^(package\.json|deno\.jsonc?|pubspec\.yaml|requirements[\w.-]*\.txt|pyproject\.toml|pipfile|go\.mod|gemfile|composer\.json|cargo\.toml|package\.swift|build\.gradle(\.kts)?|readme(\.\w+)?|\.env\.(example|sample|template)|config\.toml|[^/]*\.(html?|vue|svelte|astro|dart|swift|kt|py))$/i;
 
 export function kindOf(rel) {
   const base = rel.slice(rel.lastIndexOf("/") + 1);
@@ -113,7 +114,7 @@ export function walkProject(rootArg, limits = LIMITS) {
   for (const f of found) {
     if (files.length >= limits.maxFiles) {
       unread.push({ path: f.rel, kind: f.kind, reason: "too-many-files" });
-      capped = capped ?? "files";
+      if (f.kind !== "manifest") capped = capped ?? "files";
       continue;
     }
     const max = f.kind === "code" || f.kind === "manifest" ? limits.maxCodeBytes : limits.maxSqlBytes;
@@ -130,7 +131,7 @@ export function walkProject(rootArg, limits = LIMITS) {
     }
     if (total + size > limits.maxTotalBytes) {
       unread.push({ path: f.rel, kind: f.kind, reason: "total-size-cap" });
-      capped = capped ?? "bytes";
+      if (f.kind !== "manifest") capped = capped ?? "bytes";
       continue;
     }
     const buf = readBoundedBytes(f.abs, max);

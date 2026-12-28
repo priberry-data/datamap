@@ -57,7 +57,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 var VERSION;
 var init_version = __esm({
   "src/version.mjs"() {
-    VERSION = "0.2.1";
+    VERSION = "0.3.0";
   }
 });
 
@@ -3356,16 +3356,16 @@ function preParseCheck(text2, limits = SQL_LIMITS) {
   }
   return null;
 }
-function pushStatements(out, stmts, base, chunkEnd) {
+function pushStatements(out, stmts, base2, chunkEnd) {
   for (const s2 of stmts ?? []) {
     const rel = s2.stmt_location ?? 0;
-    const start = out.bt.skipSpaceAndComments(base + rel, chunkEnd);
-    const end = s2.stmt_len ? base + rel + s2.stmt_len : chunkEnd;
+    const start = out.bt.skipSpaceAndComments(base2 + rel, chunkEnd);
+    const end = s2.stmt_len ? base2 + rel + s2.stmt_len : chunkEnd;
     const kind = kindOf(s2.stmt);
     out.statements.push({
       index: out.statements.length,
       kind,
-      base,
+      base: base2,
       node: s2.stmt[kind],
       start,
       end,
@@ -4246,16 +4246,16 @@ function createModel({ label = "migrations", defaultGrants = true } = {}) {
     seq: 0,
     derived: null
   };
-  const base = { file: null, line: 0, seq: 0, source: "supabase" };
+  const base2 = { file: null, line: 0, seq: 0, source: "supabase" };
   for (const s2 of ["public", ...EXTERNAL_SCHEMAS]) {
-    model.schemas.set(s2, { name: s2, exposure: s2 === "public" ? "exposed" : s2 === "auth" ? "internal" : "unknown", external: s2 !== "public", where: base });
+    model.schemas.set(s2, { name: s2, exposure: s2 === "public" ? "exposed" : s2 === "auth" ? "internal" : "unknown", external: s2 !== "public", where: base2 });
   }
   const ext = (schema, name, cols, rls) => {
-    const t = newTable(schema, name, base, model);
+    const t = newTable(schema, name, base2, model);
     t.external = true;
     t.columnsComplete = false;
     t.rls.enabled = !!rls;
-    for (const c of cols) t.columns.set(c, newColumn(c, { schema: null, name: c === "id" ? "uuid" : "unknown", array: false }, base));
+    for (const c of cols) t.columns.set(c, newColumn(c, { schema: null, name: c === "id" ? "uuid" : "unknown", array: false }, base2));
     model.tables.set(t.key, t);
   };
   ext("auth", "users", ["id", "email", "phone", "role", "raw_user_meta_data", "raw_app_meta_data", "created_at"], true);
@@ -4264,9 +4264,9 @@ function createModel({ label = "migrations", defaultGrants = true } = {}) {
   const dp = defaultPrivsFor(model, "public");
   for (const r of SUPABASE_ROLES) {
     const m = /* @__PURE__ */ new Map();
-    for (const p of TABLE_PRIVS) m.set(p, { ...base, source: "default" });
+    for (const p of TABLE_PRIVS) m.set(p, { ...base2, source: "default" });
     dp.tables.set(r, m);
-    dp.functions.set(r, { ...base, source: "default" });
+    dp.functions.set(r, { ...base2, source: "default" });
   }
   return model;
 }
@@ -4858,8 +4858,8 @@ function describeView(model, ctx, v) {
   const from = sel.fromClause ?? [];
   const simple = from.length === 1 && from[0].RangeVar && !sel.groupClause && !sel.havingClause && !sel.distinctClause && !sel.limitCount && !sel.limitOffset && !sel.withClause && !sel.op?.startsWith?.("SETOP_U") && (sel.op == null || sel.op === "SETOP_NONE");
   if (from.length === 1 && from[0].RangeVar) {
-    const base = relationOrNull(model, ctx, from[0].RangeVar);
-    if (base) v.base = base.key;
+    const base2 = relationOrNull(model, ctx, from[0].RangeVar);
+    if (base2) v.base = base2.key;
   }
   let hasAggregate = false;
   for (const rt of sel.targetList ?? []) {
@@ -4868,8 +4868,8 @@ function describeView(model, ctx, v) {
     if (val?.ColumnRef) {
       const f = strings(val.ColumnRef.fields);
       if (f[f.length - 1] === "*") {
-        const base = v.base ? model.tables.get(v.base) ?? model.views.get(v.base) : null;
-        if (base) for (const cn of base.columns.keys()) v.columns.set(cn, { table: base.key, column: cn });
+        const base2 = v.base ? model.tables.get(v.base) ?? model.views.get(v.base) : null;
+        if (base2) for (const cn of base2.columns.keys()) v.columns.set(cn, { table: base2.key, column: cn });
         else v.columnsComplete = false;
       } else {
         const cn = f[f.length - 1];
@@ -7791,15 +7791,15 @@ var init_lib = __esm({
         }
         return node;
       }
-      stopParseSubscript(base, state) {
-        const node = super.stopParseSubscript(base, state);
+      stopParseSubscript(base2, state) {
+        const node = super.stopParseSubscript(base2, state);
         if (state.optionalChainMember) {
-          return this.estreeParseChainExpression(node, base);
+          return this.estreeParseChainExpression(node, base2);
         }
         return node;
       }
-      parseMember(base, startLoc, state, computed, optional) {
-        const node = super.parseMember(base, startLoc, state, computed, optional);
+      parseMember(base2, startLoc, state, computed, optional) {
+        const node = super.parseMember(base2, startLoc, state, computed, optional);
         if (node.type === "OptionalMemberExpression") {
           this.castNodeTo(node, "MemberExpression");
         } else {
@@ -10395,18 +10395,18 @@ var init_lib = __esm({
       parseParenAndDistinguishExpression(canStartArrow) {
         return super.parseParenAndDistinguishExpression(canStartArrow && !this.noArrowAt.has(this.state.start));
       }
-      parseSubscripts(base, startLoc, noCalls) {
-        if (base.type === "Identifier" && base.name === "async" && this.noArrowAt.has(this.offsetToSourcePos(startLoc.index))) {
+      parseSubscripts(base2, startLoc, noCalls) {
+        if (base2.type === "Identifier" && base2.name === "async" && this.noArrowAt.has(this.offsetToSourcePos(startLoc.index))) {
           this.next();
           const node = this.startNodeAt(startLoc);
-          node.callee = base;
+          node.callee = base2;
           node.arguments = super.parseCallExpressionArguments();
-          base = this.finishNode(node, "CallExpression");
-        } else if (base.type === "Identifier" && base.name === "async" && this.match(43)) {
+          base2 = this.finishNode(node, "CallExpression");
+        } else if (base2.type === "Identifier" && base2.name === "async" && this.match(43)) {
           const state = this.state.clone();
           const arrow = this.tryParse((abort) => this.parseAsyncArrowWithTypeParameters(startLoc) || abort(), state);
           if (!arrow.error && !arrow.aborted) return arrow.node;
-          const result = this.tryParse(() => super.parseSubscripts(base, startLoc, noCalls), state);
+          const result = this.tryParse(() => super.parseSubscripts(base2, startLoc, noCalls), state);
           if (result.node && !result.error) return result.node;
           if (arrow.node) {
             this.state = arrow.failState;
@@ -10418,18 +10418,18 @@ var init_lib = __esm({
           }
           throw arrow.error || result.error;
         }
-        return super.parseSubscripts(base, startLoc, noCalls);
+        return super.parseSubscripts(base2, startLoc, noCalls);
       }
-      parseSubscript(base, startLoc, noCalls, subscriptState) {
+      parseSubscript(base2, startLoc, noCalls, subscriptState) {
         if (this.match(14) && this.isLookaheadToken_lt()) {
           subscriptState.optionalChainMember = true;
           if (noCalls) {
             subscriptState.stop = true;
-            return base;
+            return base2;
           }
           this.next();
           const node = this.startNodeAt(startLoc);
-          node.callee = base;
+          node.callee = base2;
           node.typeArguments = this.flowParseTypeParameterInstantiationInExpression();
           this.expect(6);
           node.arguments = this.parseCallExpressionArguments();
@@ -10437,7 +10437,7 @@ var init_lib = __esm({
           return this.finishCallExpression(node, true);
         } else if (!noCalls && this.shouldParseTypes() && (this.match(43) || this.match(47))) {
           const node = this.startNodeAt(startLoc);
-          node.callee = base;
+          node.callee = base2;
           const result = this.tryParse(() => {
             node.typeArguments = this.flowParseTypeParameterInstantiationCallOrNew();
             this.expect(6);
@@ -10452,7 +10452,7 @@ var init_lib = __esm({
             return result.node;
           }
         }
-        return super.parseSubscript(base, startLoc, noCalls, subscriptState);
+        return super.parseSubscript(base2, startLoc, noCalls, subscriptState);
       }
       parseNewCallee(node) {
         super.parseNewCallee(node);
@@ -14508,62 +14508,62 @@ var init_lib = __esm({
         }
         return this.parseSubscripts(expr, startLoc);
       }
-      parseSubscripts(base, startLoc, noCalls) {
+      parseSubscripts(base2, startLoc, noCalls) {
         const state = {
           optionalChainMember: false,
-          maybeAsyncArrow: this.atPossibleAsyncArrow(base),
+          maybeAsyncArrow: this.atPossibleAsyncArrow(base2),
           stop: false
         };
         do {
-          base = this.parseSubscript(base, startLoc, noCalls, state);
+          base2 = this.parseSubscript(base2, startLoc, noCalls, state);
           state.maybeAsyncArrow = false;
         } while (!state.stop);
-        return base;
+        return base2;
       }
-      parseSubscript(base, startLoc, noCalls, state) {
+      parseSubscript(base2, startLoc, noCalls, state) {
         const {
           type
         } = this.state;
         if (!noCalls && type === 11) {
-          return this.parseBind(base, startLoc, state);
+          return this.parseBind(base2, startLoc, state);
         } else if (tokenIsTemplate(type)) {
-          return this.parseTaggedTemplateExpression(base, startLoc, state);
+          return this.parseTaggedTemplateExpression(base2, startLoc, state);
         }
         let optional = false;
         if (type === 14) {
           if (noCalls) {
             this.raise(Errors.OptionalChainingNoNew, this.state.startLoc);
             if (this.lookaheadCharCode() === 40) {
-              return this.stopParseSubscript(base, state);
+              return this.stopParseSubscript(base2, state);
             }
           }
           state.optionalChainMember = optional = true;
           this.next();
         }
         if (!noCalls && this.match(6)) {
-          return this.parseCoverCallAndAsyncArrowHead(base, startLoc, state, optional);
+          return this.parseCoverCallAndAsyncArrowHead(base2, startLoc, state, optional);
         } else {
           const computed = this.eat(0);
           if (computed || optional || this.eat(12)) {
-            return this.parseMember(base, startLoc, state, computed, optional);
+            return this.parseMember(base2, startLoc, state, computed, optional);
           } else {
-            return this.stopParseSubscript(base, state);
+            return this.stopParseSubscript(base2, state);
           }
         }
       }
-      stopParseSubscript(base, state) {
+      stopParseSubscript(base2, state) {
         state.stop = true;
-        return base;
+        return base2;
       }
-      parseMember(base, startLoc, state, computed, optional) {
+      parseMember(base2, startLoc, state, computed, optional) {
         const node = this.startNodeAt(startLoc);
-        node.object = base;
+        node.object = base2;
         node.computed = computed;
         if (computed) {
           node.property = this.parseExpression();
           this.expect(1);
         } else if (this.match(137)) {
-          if (base.type === "Super") {
+          if (base2.type === "Super") {
             this.raise(Errors.SuperPrivateField, startLoc);
           }
           this.classScope.usePrivateName(this.state.value, this.state.startLoc);
@@ -14578,12 +14578,12 @@ var init_lib = __esm({
           return this.finishNode(node, "MemberExpression");
         }
       }
-      parseBind(base, startLoc, state) {
+      parseBind(base2, startLoc, state) {
         const node = this.startNodeAt(startLoc);
-        node.object = base;
+        node.object = base2;
         this.next();
-        const callee = this.parseNoCallExpr((base2) => {
-          throw this.raise(Errors.UnsupportedBindRHS, base2);
+        const callee = this.parseNoCallExpr((base3) => {
+          throw this.raise(Errors.UnsupportedBindRHS, base3);
         });
         if (callee.type === "Super" || callee.type === "Import") {
           throw this.raise(Errors.UnsupportedBindRHS, callee);
@@ -14592,11 +14592,11 @@ var init_lib = __esm({
         state.stop = true;
         return this.parseSubscripts(this.finishNode(node, "BindExpression"), startLoc, false);
       }
-      parseCoverCallAndAsyncArrowHead(base, startLoc, state, optional) {
+      parseCoverCallAndAsyncArrowHead(base2, startLoc, state, optional) {
         let refExpressionErrors = null;
         this.next();
         const node = this.startNodeAt(startLoc);
-        node.callee = base;
+        node.callee = base2;
         const {
           maybeAsyncArrow,
           optionalChainMember
@@ -14611,7 +14611,7 @@ var init_lib = __esm({
         if (optional) {
           node.arguments = this.parseCallExpressionArguments();
         } else {
-          node.arguments = this.parseCallExpressionArguments(base.type !== "Super", node, refExpressionErrors);
+          node.arguments = this.parseCallExpressionArguments(base2.type !== "Super", node, refExpressionErrors);
         }
         const finishedNode = this.finishCallExpression(node, optionalChainMember);
         if (maybeAsyncArrow && !optional) {
@@ -14634,17 +14634,17 @@ var init_lib = __esm({
         this.toReferencedList(node.arguments);
         return finishedNode;
       }
-      parseTaggedTemplateExpression(base, startLoc, state) {
+      parseTaggedTemplateExpression(base2, startLoc, state) {
         const node = this.startNodeAt(startLoc);
-        node.tag = base;
+        node.tag = base2;
         node.quasi = this.parseTemplate(true);
         if (state.optionalChainMember) {
           this.raise(Errors.OptionalChainingNoTemplate, startLoc);
         }
         return this.finishNode(node, "TaggedTemplateExpression");
       }
-      atPossibleAsyncArrow(base) {
-        return base.type === "Identifier" && base.name === "async" && this.state.lastTokEndLoc.index === base.end && !this.canInsertSemicolon() && base.end - base.start === 5 && this.state.canStartArrow;
+      atPossibleAsyncArrow(base2) {
+        return base2.type === "Identifier" && base2.name === "async" && this.state.lastTokEndLoc.index === base2.end && !this.canInsertSemicolon() && base2.end - base2.start === 5 && this.state.canStartArrow;
       }
       finishCallExpression(node, optional) {
         if (node.callee.type === "Import") {
@@ -14699,11 +14699,11 @@ var init_lib = __esm({
         const startLoc = this.state.startLoc;
         const isImport = this.match(79);
         this.state.canStartArrow = false;
-        const base = this.parseExprAtom();
-        if (isImport && base.type === "ImportExpression") {
-          onUnparenthesizedImportExpression(base);
+        const base2 = this.parseExprAtom();
+        if (isImport && base2.type === "ImportExpression") {
+          onUnparenthesizedImportExpression(base2);
         }
-        return this.parseSubscripts(base, startLoc, true);
+        return this.parseSubscripts(base2, startLoc, true);
       }
       parseExprAtom(refExpressionErrors) {
         let node;
@@ -14778,8 +14778,8 @@ var init_lib = __esm({
             node = this.startNode();
             this.next();
             node.object = null;
-            const callee = node.callee = this.parseNoCallExpr((base) => {
-              throw this.raise(Errors.UnsupportedBind, base);
+            const callee = node.callee = this.parseNoCallExpr((base2) => {
+              throw this.raise(Errors.UnsupportedBind, base2);
             });
             if (callee.type === "MemberExpression") {
               return this.finishNode(node, "BindExpression");
@@ -15158,8 +15158,8 @@ var init_lib = __esm({
         return this.finishNode(node, "NewExpression");
       }
       parseNewCallee(node) {
-        const callee = this.parseNoCallExpr((base) => {
-          this.raise(Errors.ImportCallNotNewExpression, base, base);
+        const callee = this.parseNoCallExpr((base2) => {
+          this.raise(Errors.ImportCallNotNewExpression, base2, base2);
         });
         node.callee = callee;
         if (callee.type === "Import") {
@@ -19306,19 +19306,19 @@ var init_lib = __esm({
         }
         return node;
       }
-      parseSubscript(base, startLoc, noCalls, state) {
+      parseSubscript(base2, startLoc, noCalls, state) {
         if (!this.hasPrecedingLineBreak() && this.match(31)) {
           this.state.canStartJSXElement = false;
           this.next();
           const nonNullExpression = this.startNodeAt(startLoc);
-          nonNullExpression.expression = base;
+          nonNullExpression.expression = base2;
           return this.finishNode(nonNullExpression, "TSNonNullExpression");
         }
         let isOptionalCall = false;
         if (this.match(14) && this.lookaheadCharCode() === 60) {
           if (noCalls) {
             state.stop = true;
-            return base;
+            return base2;
           }
           state.optionalChainMember = isOptionalCall = true;
           this.next();
@@ -19327,7 +19327,7 @@ var init_lib = __esm({
           let missingParenErrorLoc;
           let parsingAsyncArrow = true;
           const parseAttempt = () => {
-            if (!noCalls && this.atPossibleAsyncArrow(base)) {
+            if (!noCalls && this.atPossibleAsyncArrow(base2)) {
               const asyncArrowFn = this.tsTryParseGenericAsyncArrowFunction(startLoc);
               if (asyncArrowFn) {
                 state.stop = true;
@@ -19342,13 +19342,13 @@ var init_lib = __esm({
               return;
             }
             if (tokenIsTemplate(this.state.type)) {
-              const result2 = super.parseTaggedTemplateExpression(base, startLoc, state);
+              const result2 = super.parseTaggedTemplateExpression(base2, startLoc, state);
               result2.typeArguments = typeArguments;
               return result2;
             }
             if (!noCalls && this.eat(6)) {
               const node2 = this.startNodeAt(startLoc);
-              node2.callee = base;
+              node2.callee = base2;
               node2.arguments = this.parseCallExpressionArguments();
               this.tsCheckForInvalidTypeCasts(node2.arguments);
               node2.typeArguments = typeArguments;
@@ -19362,7 +19362,7 @@ var init_lib = __esm({
               return;
             }
             const node = this.startNodeAt(startLoc);
-            node.expression = base;
+            node.expression = base2;
             node.typeArguments = typeArguments;
             return this.finishNode(node, "TSInstantiationExpression");
           };
@@ -19381,13 +19381,13 @@ var init_lib = __esm({
                 this.raise(TSErrors.InvalidPropertyAccessAfterInstantiationExpression, this.state.startLoc);
               }
               if (!this.match(12) && !this.match(14)) {
-                result.expression = super.stopParseSubscript(base, state);
+                result.expression = super.stopParseSubscript(base2, state);
               }
             }
             return result;
           }
         }
-        return super.parseSubscript(base, startLoc, noCalls, state);
+        return super.parseSubscript(base2, startLoc, noCalls, state);
       }
       parseNewCallee(node) {
         super.parseNewCallee(node);
@@ -20336,8 +20336,8 @@ var init_lib = __esm({
         node.returnType = result.node;
         return node;
       }
-      atPossibleAsyncArrow(base) {
-        return super.atPossibleAsyncArrow(base) && !this.noArrowAt.has(this.offsetToSourcePos(base.start));
+      atPossibleAsyncArrow(base2) {
+        return super.atPossibleAsyncArrow(base2) && !this.noArrowAt.has(this.offsetToSourcePos(base2.start));
       }
       parseMaybeConditional(refExpressionErrors) {
         if (!this.tsIsArrowReturnTypeRestrictedAt(this.state.start)) {
@@ -21162,10 +21162,12 @@ __export(walk_exports, {
 import fs3 from "node:fs";
 import path2 from "node:path";
 function kindOf2(rel) {
-  const base = rel.slice(rel.lastIndexOf("/") + 1);
-  if (/\.sql$/i.test(base)) return "sql";
-  if (RULE_FILES.has(base) || /\.rules$/i.test(base)) return "rules";
-  if (CODE.test(base) && !/\.min\.js$/i.test(base)) return "code";
+  const base2 = rel.slice(rel.lastIndexOf("/") + 1);
+  if (/\.sql$/i.test(base2)) return "sql";
+  if (/\.prisma$/i.test(base2)) return "schema";
+  if (RULE_FILES.has(base2) || /\.rules$/i.test(base2)) return "rules";
+  if (CODE.test(base2) && !/\.min\.js$/i.test(base2)) return "code";
+  if (MANIFEST.test(base2)) return "manifest";
   return null;
 }
 function decode(buf) {
@@ -21236,15 +21238,15 @@ function walkProject(rootArg, limits = LIMITS) {
     if (capped === "entries") break;
   }
   found.sort((a, b) => compareBytes(a.rel, b.rel));
-  const order = { sql: 0, rules: 1, code: 2 };
+  const order = { sql: 0, rules: 1, schema: 2, code: 3, manifest: 4 };
   found.sort((a, b) => order[a.kind] - order[b.kind] || compareBytes(a.rel, b.rel));
   for (const f of found) {
     if (files.length >= limits.maxFiles) {
       unread.push({ path: f.rel, kind: f.kind, reason: "too-many-files" });
-      capped = capped ?? "files";
+      if (f.kind !== "manifest") capped = capped ?? "files";
       continue;
     }
-    const max = f.kind === "code" ? limits.maxCodeBytes : limits.maxSqlBytes;
+    const max = f.kind === "code" || f.kind === "manifest" ? limits.maxCodeBytes : limits.maxSqlBytes;
     let size = 0;
     try {
       size = fs3.lstatSync(f.abs).size;
@@ -21258,7 +21260,7 @@ function walkProject(rootArg, limits = LIMITS) {
     }
     if (total + size > limits.maxTotalBytes) {
       unread.push({ path: f.rel, kind: f.kind, reason: "total-size-cap" });
-      capped = capped ?? "bytes";
+      if (f.kind !== "manifest") capped = capped ?? "bytes";
       continue;
     }
     const buf = readBoundedBytes(f.abs, max);
@@ -21286,7 +21288,7 @@ function walkProject(rootArg, limits = LIMITS) {
   }
   return { root, files, unread: unread.sort((a, b) => compareBytes(a.path, b.path)), capped, nested: nested.sort(compareBytes) };
 }
-var LIMITS, SKIP_DIRS, RULE_FILES, CODE, WalkError;
+var LIMITS, SKIP_DIRS, RULE_FILES, CODE, WalkError, MANIFEST;
 var init_walk2 = __esm({
   "src/walk.mjs"() {
     init_rolelock();
@@ -21300,10 +21302,19 @@ var init_walk2 = __esm({
         this.code = code2;
       }
     };
+    MANIFEST = /^(package\.json|deno\.jsonc?|pubspec\.yaml|requirements[\w.-]*\.txt|pyproject\.toml|pipfile|go\.mod|gemfile|composer\.json|cargo\.toml|package\.swift|build\.gradle(\.kts)?|readme(\.\w+)?|\.env\.(example|sample|template)|config\.toml|[^/]*\.(html?|vue|svelte|astro|dart|swift|kt|py))$/i;
   }
 });
 
 // src/classify.mjs
+function aboutThings(table) {
+  const ws = words(table);
+  const last = ws[ws.length - 1] ?? "";
+  if (PERSON.test(last)) return false;
+  const things = ws.filter((w) => THINGS.has(w));
+  if (/^(profiles?|accounts?)$/.test(last)) return things.some((w) => !/^apps?$/.test(w));
+  return things.length > 0;
+}
 function words(name) {
   const s2 = String(name ?? "").slice(0, 200).normalize("NFD").replace(new RegExp("\\p{M}+", "gu"), "");
   return s2.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
@@ -21341,13 +21352,18 @@ function classifyColumn(name, type = null, tableName = null) {
         if (!(hasRun(ws, run2) || run2.length > 1 && compact === run2.join(""))) continue;
         if (fam === "time" && category !== "dob") continue;
         if (fam === "uuid" && category !== "credential" && category !== "api_key") continue;
-        if (NOT[category]?.some((w) => ws.includes(w) && !run2.includes(w))) continue;
+        if (!(["pix", "iban", "bank"].includes(run2[0]) && ws[ws.length - 1] === "key") && !(category === "health" && ws.includes("blood")) && NOT[category]?.some((w) => ws.includes(w) && !run2.includes(w))) continue;
         if (category === "credential" && run2[0] === "pin" && hasRun(ws, ["pin", "code"])) continue;
         if (fam === "number" && ["email", "name", "credential", "api_key", "message", "health", "gov_id", "address"].includes(category) && !["pincode", "zip", "zipcode", "postcode", "cep"].some((w) => ws.includes(w))) continue;
         if (fam === "date" && !["dob", "health"].includes(category)) continue;
         const professional = category === "gov_id" && /^licen[sc]e$/.test(run2[0]) && !PEOPLE_TABLES.test(String(tableName ?? "").toLowerCase());
         const medical = category === "health" && ["condition", "weight"].includes(run2[0]) && MEDICAL_TABLES.test(String(tableName ?? "").toLowerCase());
-        add(category, professional ? "low" : medical ? "medium" : confidence, "name");
+        if (run2.length === 1 && run2[0] === "card" && ws.length > 1 && !ws.some((w) => CARD.has(w))) continue;
+        if (category === "payment" && run2[0] === "card" && /^(id|identity|electoral|voter|aadhaar|aadhar|pan|national)$/.test(ws[ws.indexOf("card") - 1] ?? "")) continue;
+        if (category === "payment" && run2[0] === "billing" && ws.some((w) => BILLING_NOT.has(w))) continue;
+        const paper = category === "gov_id" && /^(document|numero)$/.test(run2[0]) && !PEOPLE_TABLES.test(String(tableName ?? "").toLowerCase()) && !/kyc|identit|verif/i.test(String(tableName ?? ""));
+        const thing = ["dob", "health"].includes(category) && aboutThings(tableName);
+        add(category, professional || paper || thing ? "low" : medical ? "medium" : confidence, "name");
       }
     }
   }
@@ -21371,7 +21387,7 @@ function classifyContainerName(name) {
   for (const [category, ...runs] of hints) for (const run2 of runs) if (hasRun(ws, run2)) out.set(category, { category, confidence: "medium", by: "name" });
   return [...out.values()].sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category));
 }
-var CATEGORIES, CATEGORY_ORDER, H, M, L, RULES, META_FIRST, META_LAST, NOT, KEEP_WHOLE, ID_KEEP, MEDICAL_TABLES, PEOPLE_TABLES, hasRun, RANK;
+var CATEGORIES, CATEGORY_ORDER, H, M, L, RULES, META_FIRST, META_LAST, NOT, CARD, BILLING_NOT, THINGS, PERSON, KEEP_WHOLE, ID_KEEP, MEDICAL_TABLES, PEOPLE_TABLES, hasRun, RANK;
 var init_classify = __esm({
   "src/classify.mjs"() {
     CATEGORIES = Object.freeze({
@@ -21526,6 +21542,18 @@ var init_classify = __esm({
       ["gov_id", M, "id", "number"],
       ["gov_id", M, "id", "document"],
       ["gov_id", M, "identity", "number"],
+      ["gov_id", M, "id", "card"],
+      ["gov_id", M, "identity", "card"],
+      ["gov_id", H, "electoral", "card"],
+      ["gov_id", H, "voter", "card"],
+      ["gov_id", H, "cnic"],
+      ["gov_id", H, "nin"],
+      ["gov_id", H, "bvn"],
+      ["gov_id", M, "nic"],
+      ["gov_id", M, "identidade"],
+      ["gov_id", M, "document", "number"],
+      ["gov_id", M, "numero", "documento"],
+      ["gov_id", M, "numero", "de", "documento"],
       // payment or bank
       ["payment", H, "card", "number"],
       ["payment", H, "credit", "card"],
@@ -21556,6 +21584,10 @@ var init_classify = __esm({
       ["payment", M, "billing"],
       ["payment", H, "numero", "conta"],
       ["payment", H, "numero", "cuenta"],
+      ["payment", H, "bank", "details"],
+      ["payment", H, "bank", "info"],
+      ["payment", H, "dados", "bancarios"],
+      ["payment", H, "datos", "bancarios"],
       ["payment", M, "card"],
       ["payment", L, "salary"],
       ["payment", L, "income"],
@@ -21584,6 +21616,7 @@ var init_classify = __esm({
       ["health", H, "bimari"],
       ["health", H, "therapy"],
       ["health", H, "mental"],
+      ["health", M, "clinical"],
       ["health", L, "condition"],
       ["health", M, "treatment"],
       ["health", L, "weight"],
@@ -21638,6 +21671,10 @@ var init_classify = __esm({
       ["api_key", H, "anthropic", "key"],
       ["api_key", H, "stripe", "key"],
       ["api_key", H, "webhook", "secret"],
+      ["name", M, "billing", "name"],
+      ["address", M, "billing", "line1"],
+      ["address", M, "billing", "line2"],
+      ["address", M, "billing", "street"],
       // chat messages
       ["message", H, "message"],
       ["message", H, "messages"],
@@ -21669,17 +21706,21 @@ var init_classify = __esm({
       phone: ["image", "path", "banner", "group", "template", "layout", "app", "session"],
       email: ["config", "error", "quality", "confidence", "template", "resend", "scheduled", "domain"],
       location: ["storage", "accuracy"],
-      dob: ["style", "restriction", "building", "property", "pet", "animal", "account", "vehicle", "country"],
-      gov_id: ["supplier", "provider", "proveedor", "fornecedor", "company", "bar"],
-      health: ["expertise", "rating", "weather", "filter", "trigger", "road", "check", "title", "class", "key", "pest", "font", "score"],
+      dob: ["style", "restriction", "building", "property", "pet", "animal", "account", "vehicle", "country", "min", "max", "minima", "maxima", "minimum", "maximum", "months", "minutes", "seconds", "hours", "days", "depreciation", "rating", "level", "cache", "session"],
+      gov_id: ["invoice", "supplier", "provider", "proveedor", "fornecedor", "company", "bar"],
+      health: ["expertise", "rating", "weather", "filter", "trigger", "road", "check", "title", "class", "key", "pest", "font", "score", "path", "tread", "pressure", "battery", "server", "service", "system", "api", "device", "engine", "license", "licence", "trial"],
       credential: ["address", "concurrency", "note", "location", "content", "input", "ip"],
-      payment: ["health", "views", "style", "mode", "tier", "period", "cycle", "model", "discount", "next", "interval", "email", "phone", "address"],
+      payment: ["health", "views", "style", "mode", "tier", "period", "cycle", "model", "discount", "next", "interval", "email", "phone", "address", "key", "api", "license", "licence", "twitter", "qr", "gift"],
       name: ["arquivo", "archivo", "area", "processo", "setor", "insumo", "tela", "loja", "empresa", "branch", "group", "bot", "company", "produto", "producto"]
     };
+    CARD = /* @__PURE__ */ new Set(["holder", "cardholder", "last", "four", "digits", "exp", "expiration", "data", "details", "info", "token", "encrypted", "masked", "no", "num"]);
+    BILLING_NOT = /* @__PURE__ */ new Set(["name", "city", "state", "country", "zip", "postal", "street", "line1", "line2", "contact"]);
+    THINGS = /* @__PURE__ */ new Set(["pet", "pets", "animal", "animals", "product", "products", "item", "items", "character", "characters", "app", "apps", "vehicle", "vehicles", "car", "cars", "tyres", "device", "devices", "equipment", "machine", "machines", "repair", "repairs"]);
+    PERSON = /^(users?|drivers?|riders?|passengers?|patients?|customers?|clients?|members?|owners?|employees?|students?|staff|people|persons?|guests?|contacts?|usuarios?|clientes?|pacientes?)$/;
     KEEP_WHOLE = [["blood", "type"]];
     ID_KEEP = /* @__PURE__ */ new Set(["national", "voter", "tax", "upi", "kyc", "aadhaar", "aadhar", "passport", "pan", "email", "mail", "e"]);
     MEDICAL_TABLES = /patient|paciente|medical|health|dental|clinic|treatment|diagnos|symptom/;
-    PEOPLE_TABLES = /^(users?|profiles?|accounts?|staff|people|persons?|pessoas|personas|funcionarios?|empleados?|contact_(messages?|submissions?|requests?|forms?)|waitlist|waiting_list)$|(^|_)(customers?|clients?|members?|students?|patients?|employees?|contacts?|leads?|applicants?|candidates?|candidatos?|subscribers?|usuarios?|clientes?|pacientes?|alunos?|estudiantes?)$/;
+    PEOPLE_TABLES = /^(users?|profiles?|accounts?|staff|people|persons?|pessoas|personas|funcionarios?|empleados?|contact_(messages?|submissions?|requests?|forms?)|waitlist|waiting_list)$|(^|_)(customers?|clients?|members?|students?|patients?|employees?|contacts?|leads?|drivers?|riders?|passengers?|travell?ers?|guests?|donors?|volunteers?|applicants?|candidates?|candidatos?|subscribers?|usuarios?|clientes?|pacientes?|alunos?|estudiantes?)$/;
     hasRun = (ws, run2) => {
       outer: for (let i = 0; i + run2.length <= ws.length; i++) {
         for (let j = 0; j < run2.length; j++) if (ws[i + j] !== run2[j]) continue outer;
@@ -22405,9 +22446,9 @@ function isAppliedPath(p) {
   return /(^|\/)supabase\/migrations\/[^/]+$/.test(p) && isMigrationName(p) || /(^|\/)supabase\/schemas\/.+\.sql$/.test(p);
 }
 function orderSqlFiles(paths) {
-  const mig = paths.filter((p) => /(^|\/)supabase\/migrations\/[^/]+$/.test(p) && isMigrationName(p));
-  const rest = paths.filter((p) => !mig.includes(p)).sort(compareBytes);
-  return [...sortMigrations(mig), ...rest];
+  const mig = paths.filter((p) => inMigrations(p) && (isMigrationName(p) || TIMED.test(base(p))));
+  const set = new Set(mig);
+  return [...sortMigrations(mig), ...paths.filter((p) => !set.has(p)).sort(compareBytes)];
 }
 function policyReach(policies, { anonSelect, authSelect, bucket = null, proof = {} }) {
   const levels = [];
@@ -22468,9 +22509,9 @@ function relationReachInner(model, rel, ctx) {
       level = anon.granted ? "anyone" : "signed-in";
       why.push("the view runs with its owner's rights (no security_invoker), so the tables' Row Level Security doesn't apply");
     } else {
-      const base = rel.base ? model.tables.get(rel.base) ?? model.views.get(rel.base) : null;
-      if (base && base !== rel) {
-        const r = relationReach(model, base, ctx);
+      const base2 = rel.base ? model.tables.get(rel.base) ?? model.views.get(rel.base) : null;
+      if (base2 && base2 !== rel) {
+        const r = relationReach(model, base2, ctx);
         level = r.level;
         why.push("the view uses the caller's rights (security_invoker), so it follows its table's rules");
         evidence.push(...r.evidence);
@@ -22610,7 +22651,8 @@ function tempOnlyTables(parsedFiles) {
   }
   return new Set([...temp].filter((n) => !normal.has(n)));
 }
-function supabaseFromCode(files, { unreadSql = [], texts = /* @__PURE__ */ new Map() } = {}) {
+function supabaseFromCode(given, { unreadSql = [], texts = /* @__PURE__ */ new Map() } = {}) {
+  const files = given.some((p) => isAppliedPath(p.path)) ? given.map((p) => isAppliedPath(p.path) || !p.statements.some(blanketRevoke) ? p : { ...p, statements: p.statements.filter((st) => !blanketRevoke(st)) }) : given;
   const parsedFiles = files.map((p) => p.statements.some((st) => st.kind === "DoStmt") ? { ...p, statements: p.statements.flatMap((st) => st.kind === "DoStmt" ? unroll(st) ?? [st] : [st]) } : p);
   const fullModel = buildModel(parsedFiles);
   const model = { ...fullModel, unknownEffects: fullModel.unknownEffects.map((u) => scopeUnknownEffect(u, texts)).filter(Boolean) };
@@ -22693,7 +22735,7 @@ function supabaseFromCode(files, { unreadSql = [], texts = /* @__PURE__ */ new M
   if (fullModel.unknownEffects.length) notes.push({ code: "sql-unmodelled", count: fullModel.unknownEffects.length, setAside: fullModel.unknownEffects.length - model.unknownEffects.length, where: fullModel.unknownEffects.slice(0, 20).map((u) => ({ file: u.file, line: u.line, code: u.code })) });
   return { relations, buckets, notes, viaFunctions, hasStorageObjects: !!objects };
 }
-var where, columnName, mentionsBucketId, comesAfter, namesIt, anyTable, rightsTaken, NESTED_FUNCTION, NOT_ABOUT_READING, SQL_TEST_PATH;
+var where, TIMED, inMigrations, base, columnName, mentionsBucketId, comesAfter, namesIt, anyTable, rightsTaken, NESTED_FUNCTION, NOT_ABOUT_READING, SQL_TEST_PATH, isRevoke, blanketRevoke;
 var init_supabase = __esm({
   "src/supabase.mjs"() {
     init_rolelock();
@@ -22704,6 +22746,9 @@ var init_supabase = __esm({
     init_dynamic();
     init_policy();
     where = (p) => p && p.file ? { file: p.file, line: p.line || null } : null;
+    TIMED = /^[0-9]{14}-[^/]*\.sql$/;
+    inMigrations = (p) => /(^|\/)supabase\/migrations\/[^/]+$/.test(p);
+    base = (p) => p.slice(p.lastIndexOf("/") + 1);
     columnName = (n) => {
       const c = n?.TypeCast ? n.TypeCast.arg : n;
       const f = c?.ColumnRef ? strings(c.ColumnRef.fields) : null;
@@ -22733,6 +22778,8 @@ var init_supabase = __esm({
     NESTED_FUNCTION = /^\s*create\s+(or\s+replace\s+)?function\b/i;
     NOT_ABOUT_READING = /* @__PURE__ */ new Set(["alter-unknown-function", "trigger-on-unknown-relation"]);
     SQL_TEST_PATH = /(^|\/)(tests?|__tests__|__mocks__|spec|specs|e2e|fixtures?|testdata)\//i;
+    isRevoke = (n) => !!n && !n.is_grant;
+    blanketRevoke = (st) => st.kind === "AlterDefaultPrivilegesStmt" && isRevoke(st.node?.action) || st.kind === "GrantStmt" && isRevoke(st.node) && (st.node.targtype === "ACL_TARGET_ALL_IN_SCHEMA" || st.node.objtype === "OBJECT_SCHEMA");
   }
 });
 
@@ -23075,6 +23122,162 @@ var init_firebase = __esm({
   }
 });
 
+// src/orm.mjs
+function withoutBlocks(text2) {
+  let out = "", q = false;
+  for (let i = 0; i < text2.length; i++) {
+    const c = text2[i];
+    if (c === "\n") q = false;
+    else if (c === "\\" && q) {
+      out += c + (text2[++i] ?? "");
+      continue;
+    } else if (c === '"') q = !q;
+    else if (!q && c === "/" && text2[i + 1] === "/") {
+      const e = text2.indexOf("\n", i);
+      if (e < 0) break;
+      out += "\n";
+      i = e;
+      continue;
+    } else if (!q && c === "/" && text2[i + 1] === "*") {
+      const e = text2.indexOf("*/", i + 2), end = e < 0 ? text2.length : e + 2;
+      for (let k = i; k < end; k++) if (text2[k] === "\n") out += "\n";
+      i = end - 1;
+      continue;
+    }
+    out += c;
+  }
+  return out;
+}
+function blocksOf(text2) {
+  const lines = withoutBlocks(text2).split("\n");
+  const blocks = [];
+  let cur = null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!cur) {
+      const m = /^(model|view|type|enum|datasource|generator)\s+([A-Za-z][A-Za-z0-9_]*)\s*\{(.*)$/.exec(line);
+      if (!m) continue;
+      cur = { kind: m[1], id: m[2], line: i + 1, body: [] };
+      const rest = m[3].trim();
+      if (rest.endsWith("}")) {
+        cur.body.push(rest.slice(0, -1).trim());
+        blocks.push(cur);
+        cur = null;
+      } else if (rest) cur.body.push(rest);
+    } else if (line.startsWith("}")) {
+      blocks.push(cur);
+      cur = null;
+    } else {
+      cur.body.push(line);
+    }
+  }
+  return blocks;
+}
+function parsePrismaFiles(files) {
+  const parsed = files.map((f) => ({ path: f.path, blocks: blocksOf(f.text) }));
+  const all = parsed.flatMap((p) => p.blocks);
+  const relations = new Set(all.filter((b) => b.kind === "model" || b.kind === "view").map((b) => b.id));
+  const embedded = new Set(all.filter((b) => b.kind === "type").map((b) => b.id));
+  return parsed.map(({ path: path4, blocks }) => {
+    const source = blocks.find((b) => b.kind === "datasource");
+    const provider = source ? /\bprovider\s*=\s*"([^"]*)"/.exec(source.body.join("\n"))?.[1] ?? null : null;
+    const tables = [];
+    for (const b of blocks) {
+      if (b.kind !== "model" && b.kind !== "view") continue;
+      const text2 = b.body.filter((l) => l.startsWith("@@")).join("\n");
+      const columns = [];
+      for (const l of b.body) {
+        const m = /^([A-Za-z][A-Za-z0-9_]*)\s+(Unsupported\("([^"]*)"\)|[A-Za-z][A-Za-z0-9_]*)(\[\])?(\?)?(\s.*)?$/.exec(l);
+        if (!m || relations.has(m[2])) continue;
+        const attrs = m[6] ?? "";
+        const native = NATIVE.find(([re2]) => re2.test(attrs))?.[1];
+        const base2 = m[3]?.replace(/\(.*$/, "").trim() ?? native ?? (embedded.has(m[2]) ? "jsonb" : typeOf2(m[2]));
+        columns.push({ name: quoted(attrs, "(?<!@)@map") ?? m[1], type: `${base2}${m[4] ? "[]" : ""}` });
+      }
+      tables.push({ kind: b.kind === "view" ? "view" : "table", schema: quoted(text2, "@@schema") ?? "public", name: quoted(text2, "@@map") ?? b.id, columns, at: { file: path4, line: b.line } });
+    }
+    return { path: path4, provider, tables };
+  });
+}
+function builderOf(node) {
+  let cur = node;
+  for (let i = 0; cur && i < 40; i++) {
+    if (cur.type !== "CallExpression") return null;
+    if (cur.callee?.type === "Identifier") return cur;
+    if (cur.callee?.type !== "MemberExpression") return null;
+    if (cur.callee.object?.type === "Identifier") return { ...cur, callee: cur.callee.property };
+    cur = cur.callee.object;
+  }
+  return null;
+}
+function assigned(text2, call) {
+  const out = [];
+  for (const m of text2.matchAll(call)) {
+    const left = /([A-Za-z_$][\w$]*)\s*=\s*$/.exec(text2.slice(Math.max(0, m.index - 120), m.index));
+    if (left) out.push([left[1], m]);
+  }
+  return out;
+}
+function drizzleNames(files) {
+  const schemas = /* @__PURE__ */ new Map(), makers = /* @__PURE__ */ new Map(), twice = /* @__PURE__ */ new Set();
+  let snakeCase = false;
+  for (const { text: text2 } of files) {
+    if (!/drizzle/.test(text2)) continue;
+    snakeCase ||= SNAKE.test(text2);
+    for (const [name, m] of assigned(text2, /\b(pg|mysql)Schema\(\s*["'`]([^"'`\n]{1,63})["'`]\s*\)/g)) {
+      const cur = schemas.get(name);
+      if (cur && cur.name !== m[2]) twice.add(name);
+      schemas.set(name, { name: m[2], provider: TABLE_CALL[`${m[1]}Table`] });
+    }
+    for (const [name, m] of assigned(text2, /\b(pg|mysql|sqlite)TableCreator\(/g)) makers.set(name, TABLE_CALL[`${m[1]}Table`]);
+    for (const m of text2.matchAll(/\b(pg|mysql|sqlite)Table as ([A-Za-z_$][\w$]*)/g)) makers.set(m[2], TABLE_CALL[`${m[1]}Table`]);
+  }
+  for (const n of twice) schemas.delete(n);
+  return { schemas, makers, snakeCase };
+}
+function drizzleTable(n, str, { schemas = /* @__PURE__ */ new Map(), makers = /* @__PURE__ */ new Map(), snakeCase = false } = {}) {
+  const c = n.callee;
+  let provider = c?.type !== "Identifier" ? null : Object.hasOwn(TABLE_CALL, c.name) ? TABLE_CALL[c.name] : makers.get(c.name);
+  const viaSchema = !provider && c?.type === "MemberExpression" && !c.computed && c.property?.name === "table";
+  if (!provider && !viaSchema) return null;
+  const name = str(n.arguments[0]);
+  let cols = n.arguments[1];
+  if (cols?.type === "ArrowFunctionExpression") cols = cols.body;
+  if (cols?.type === "BlockStatement") cols = cols.body.find((x) => x.type === "ReturnStatement")?.argument;
+  if (name == null || cols?.type !== "ObjectExpression") return null;
+  const columns = [];
+  let spread = false;
+  for (const p of cols.properties) {
+    if (p.type === "SpreadElement") spread = true;
+    if (p.type !== "ObjectProperty" || p.computed) continue;
+    const key = p.key?.type === "Identifier" ? p.key.name : str(p.key);
+    const b = builderOf(p.value);
+    if (!key || !b) continue;
+    columns.push({ name: str(b.arguments[0]) ?? (snakeCase ? snake(key) : key), type: Object.hasOwn(DRIZZLE_TYPES, b.callee?.name ?? "") ? DRIZZLE_TYPES[b.callee.name] : null });
+  }
+  const from = viaSchema && c.object?.type === "Identifier" ? schemas.get(c.object.name) : null;
+  if (viaSchema && !from && (!columns.length || columns.some((x) => x.type == null))) return null;
+  return { name, provider: provider ?? from?.provider ?? null, schema: viaSchema ? from?.name ?? null : "public", columns, spread };
+}
+function signOfSupabase(files) {
+  return files.find((f) => WORD.test(f.path) || WORD.test(f.text) || f.kind === "sql" && IN_SQL.test(f.text))?.path ?? null;
+}
+var NATIVE, PRISMA_TYPES, quoted, typeOf2, TABLE_CALL, DRIZZLE_TYPES, SNAKE, snake, WORD, IN_SQL;
+var init_orm = __esm({
+  "src/orm.mjs"() {
+    NATIVE = [[/@db\.Uuid\b/, "uuid"], [/@db\.Inet\b/, "inet"], [/@db\.Date\b/, "date"], [/@db\.(Time|Timetz)\b/, "time"]];
+    PRISMA_TYPES = { String: "text", Int: "integer", BigInt: "bigint", Float: "double precision", Decimal: "numeric", Boolean: "boolean", DateTime: "timestamptz", Json: "jsonb", Bytes: "bytea" };
+    quoted = (text2, attr) => new RegExp(`${attr}\\(\\s*(?:name\\s*:\\s*)?"((?:[^"\\\\]|\\\\.)*)"`).exec(text2)?.[1] ?? null;
+    typeOf2 = (name) => Object.hasOwn(PRISMA_TYPES, name) ? PRISMA_TYPES[name] : "enum";
+    TABLE_CALL = { pgTable: "postgresql", mysqlTable: "mysql", sqliteTable: "sqlite" };
+    DRIZZLE_TYPES = { text: "text", varchar: "text", char: "text", citext: "text", uuid: "uuid", integer: "integer", int: "integer", serial: "integer", bigserial: "bigint", bigint: "bigint", smallint: "integer", real: "real", numeric: "numeric", decimal: "numeric", doublePrecision: "double precision", boolean: "boolean", timestamp: "timestamptz", datetime: "timestamptz", date: "date", time: "time", json: "jsonb", jsonb: "jsonb", inet: "inet", cidr: "inet", geometry: "geometry", point: "point" };
+    SNAKE = /\bcasing: ?["']snake_case["']/;
+    snake = (s2) => s2.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+    WORD = /supabase/i;
+    IN_SQL = /\brow\s+level\s+security\b|\bcreate\s+policy\b|\bauth\s*\.\s*(uid|jwt|role|email|users)\b|\bstorage\s*\.\s*(buckets|objects)\b|\b(grant|revoke)\b[^;]{1,300}\b(to|from)\s[^;]{0,60}\b(anon|authenticated|service_role)\b/i;
+  }
+});
+
 // src/appcode.mjs
 function strVal(n) {
   if (!n) return null;
@@ -23148,7 +23351,7 @@ function schemaOf(obj) {
   return null;
 }
 function readAppCode(files) {
-  const out = { tables: /* @__PURE__ */ new Map(), buckets: /* @__PURE__ */ new Map(), firestore: /* @__PURE__ */ new Map(), rtdb: /* @__PURE__ */ new Map(), types: /* @__PURE__ */ new Map(), unparsed: [] };
+  const out = { tables: /* @__PURE__ */ new Map(), buckets: /* @__PURE__ */ new Map(), firestore: /* @__PURE__ */ new Map(), rtdb: /* @__PURE__ */ new Map(), types: /* @__PURE__ */ new Map(), drizzle: [], unparsed: [] };
   const table = (schema, name, at) => {
     const key = `${schema ?? "public"}\0${name}`;
     if (!out.tables.has(key)) out.tables.set(key, { schema: schema ?? "public", name, columns: /* @__PURE__ */ new Set(), at });
@@ -23158,9 +23361,11 @@ function readAppCode(files) {
     if (!map.has(name)) map.set(name, { name, columns: /* @__PURE__ */ new Set(), at });
     return map.get(name);
   };
+  const names = drizzleNames(files);
+  const maker = names.makers.size ? new RegExp(`(?<![\\w$])(${[...names.makers.keys()].map((n) => n.replace(/\$/g, "\\$")).join("|")})\\(`) : null;
   for (const f of files) {
     if (!/\.(m|c)?[jt]sx?$/.test(f.path)) continue;
-    if (!/\.from\(|collection\(|\bdoc\(|\bref\(|Tables|\.collection\(/.test(f.text)) continue;
+    if (!/\.from\(|collection\(|\bdoc\(|\bref\(|Tables|\.collection\(|\b(pg|mysql|sqlite)Table(Creator)?\b|\.table\(/.test(f.text) && !maker?.test(f.text)) continue;
     const r = parseTs(f.path.replace(/\.cjs$/, ".js").replace(/\.cts$/, ".ts"), f.text);
     if (!r.ok) {
       out.unparsed.push({ file: f.path, line: r.line ?? null, code: r.code });
@@ -23171,6 +23376,8 @@ function readAppCode(files) {
       if (n.type === "CallExpression" || n.type === "OptionalCallExpression") {
         const name = propName(n.callee);
         const callee = n.callee;
+        const dz = drizzleTable(n, strVal, names);
+        if (dz) out.drizzle.push({ kind: "table", ...dz, at: at(n) });
         if (name && (callee?.type === "MemberExpression" || callee?.type === "OptionalMemberExpression")) {
           if (name === "from" && strVal(n.arguments[0]) != null) {
             const tname = strVal(n.arguments[0]);
@@ -23250,6 +23457,7 @@ var MAX_NODES, propName, FIRESTORE_WRITES, FILTERS;
 var init_appcode = __esm({
   "src/appcode.mjs"() {
     init_rolelock();
+    init_orm();
     MAX_NODES = 4e5;
     propName = (m) => (m?.type === "MemberExpression" || m?.type === "OptionalMemberExpression") && !m.computed && m.property?.type === "Identifier" ? m.property.name : m?.computed ? strVal(m.property) : null;
     FIRESTORE_WRITES = /* @__PURE__ */ new Set(["setDoc", "addDoc", "updateDoc"]);
@@ -23282,8 +23490,11 @@ function fixPromptFor(e) {
     const pub = "If some columns really must be public, move only those into a separate view or table and leave the personal ones out.";
     const end = "Write the change as a new migration, show it to me before applying it, and then list who can read this " + kindWord + " afterwards.";
     const policies = policyNames(e);
+    const orm = ["Prisma", "Drizzle"].find((x) => e.sources.includes(`${x} schema`));
     if (e.kind === "view" && e.why.some((w) => /owner's rights/.test(w))) {
       text2 = `${head} The view runs with its owner's rights, so Row Level Security on its tables doesn't apply, and ${e.reach === "anyone" ? "anyone with the public anon key" : "any signed-in user"} can read every row through it. Recreate the view with (security_invoker = true) so the tables' own policies apply, or revoke select on it from anon and authenticated if the app doesn't read it from the browser. ${end}`;
+    } else if (e.reach === "anyone" && e.why.includes("Row Level Security is off") && orm && !e.sources.includes("app code")) {
+      text2 = `${head} Row Level Security is off on it, so anyone with the public anon key can read every row. My app reads this table through ${orm} on the server, so the browser needs no way in. First check two things and tell me: that no browser code reads ${t} with the Supabase client, and that the database user in my server's connection string owns the table or can bypass Row Level Security (Supabase's own postgres user does). If both hold, turn Row Level Security on for ${t} and add no policy: my server keeps working and the public key gets nothing. If either doesn't, stop and tell me. ${end}`;
     } else if (e.reach === "anyone" && e.why.includes("Row Level Security is off")) {
       text2 = `${head} Row Level Security is off on it, so anyone with the public anon key can read every row. Turn Row Level Security on for ${t}, then ${ownerPolicy}. Don't add any policy for anon. ${pub} ${end}`;
     } else if (e.reach === "anyone") {
@@ -23298,6 +23509,9 @@ function fixPromptFor(e) {
     if (e.reach === "anyone") text2 = `In my Supabase project, the storage bucket ${b}${at} has ${what(e)}, and anyone can download its files. If other people are meant to see these files (profile pictures, for example), leave the bucket public, tell me so, and stop there. Otherwise make the bucket private (public = false) in a new migration, add storage policies on storage.objects so each signed-in user reads only files in their own folder (for example (storage.foldername(name))[1] = (select auth.uid())::text), and change the app to show files with signed URLs that expire. First look at the paths my app uploads to: a rule for each user's own folder hides every file stored under any other path, old ones included. If the paths are different, write the rule to fit them, or plan how to move the files. Show me the migration and the code changes before applying them.`;
     else if (e.reach === "signed-in") text2 = `In my Supabase project, any signed-in user can read every file in the storage bucket ${b}${at}, which has ${what(e)}. Change the SELECT policy on storage.objects for this bucket so each user reads only files in their own folder (for example (storage.foldername(name))[1] = (select auth.uid())::text). First look at the paths my app uploads to: a rule for each user's own folder hides every file stored under any other path, old ones included. If the paths are different, write the rule to fit them, or plan how to move the files. Show me the migration before applying it.`;
     else text2 = `In my Supabase project, Data Map couldn't tell who can read the storage bucket ${b}${at}, which has ${what(e)}. Check whether the bucket is public and list every policy on storage.objects that applies to it, then tell me in plain words who can download its files. Don't change anything until you've shown me what you found.`;
+  } else if (e.platform === "database") {
+    const t = e.schema ? relName(e) : safeName(e.name) === "an unusual name" ? "a table with an unusual name" : safeName(e.name);
+    text2 = `In my app's database, the ${e.kind === "view" ? "view" : "table"} ${t}${at} has ${what(e)}. My own server's code decides who can read it, and Data Map doesn't work that out. Find every route, server action and API handler that reads this ${e.kind === "view" ? "view" : "table"}. For each one tell me in plain words who can call it (anyone, any signed-in user, or only the owner of the row), whether it checks that the row belongs to the caller, and which of these columns it sends back. Point out any that sends back a password, a token or another person's details. Don't change anything until you've shown me what you found.`;
   } else if (e.platform === "firebase") {
     const p = safePathName(e.name);
     const file = e.at?.file && /rules/.test(e.at.file) ? safePathName(e.at.file) : e.kind === "rtdb-path" ? "database.rules.json" : e.kind === "storage-path" ? "storage.rules" : "firestore.rules";
@@ -23340,13 +23554,13 @@ function mergeCats(list) {
   }
   return [...m.values()].sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category));
 }
-function entry({ platform, kind, schema = null, name, columns = [], reach, why = [], at = null, evidence = [], sources = [], viaFunctions = [], tableName = null }) {
+function entry({ platform, kind, schema = null, name, columns = [], reach, why = [], at = null, evidence = [], sources = [], viaFunctions = [], tableName = null, tag = null }) {
   const cols = columns.map((c) => ({ name: c.name, type: c.type ?? null, categories: classifyColumn(c.name, c.type, tableName ?? name), from: c.from ?? sources }));
   const containerCats = ["bucket", "collection", "rtdb-path", "storage-path"].includes(kind) ? classifyContainerName(name) : [];
   const via = viaFunctions.filter((v) => reach !== "anyone" && !(reach === "signed-in" && v.by === "signed-in")).map(({ wholeRow, gives, ...v }) => ({ ...v, columns: cols.filter((c) => c.categories.some((x) => PERSONAL2.has(x.confidence)) && (wholeRow || gives.includes(c.name))).map((c) => c.name) })).filter((v) => v.columns.length);
   const categories = mergeCats([...cols.flatMap((c) => c.categories), ...containerCats]);
   return {
-    id: `${platform}:${kind}:${schema ? `${schema}.` : ""}${name}`,
+    id: `${platform}:${kind}:${schema ? `${schema}.` : ""}${name}${tag == null ? "" : `@${tag}`}`,
     platform,
     kind,
     schema,
@@ -23371,13 +23585,32 @@ async function ensureParser(wasm) {
   if (parserReady()) return;
   await initParser({ wasm: wasm ?? loadParserWasm().bytes });
 }
-async function buildMap({ files, unread = [], capped = null, dir = "." }, options = {}) {
+function readPrisma(files) {
+  const homes = files.filter((f) => /^\s*datasource\s/m.test(f.text)).map((f) => dirOf(f.path));
+  const only = new Set(homes).size === 1 ? homes[0] : null;
+  const groups = /* @__PURE__ */ new Map();
+  for (const f of files) {
+    const home = homes.filter((d) => f.path.startsWith(d)).sort((a, b) => b.length - a.length)[0] ?? only ?? dirOf(f.path);
+    if (!groups.has(home)) groups.set(home, []);
+    groups.get(home).push(f);
+  }
+  return [...groups.values()].flatMap((g) => {
+    const read = parsePrismaFiles(g);
+    const provider = read.find((p) => p.provider)?.provider ?? null;
+    return read.map((p) => ({ ...p, provider: p.provider ?? provider }));
+  });
+}
+async function buildMap({ files, unread = [], capped = null, dir = ".", root = null }, options = {}) {
   await ensureParser(options.wasm);
-  const sqlFiles = files.filter((f) => f.kind === "sql");
+  const prisma = readPrisma(files.filter((f) => f.kind === "schema"));
+  const other = prisma.filter((p) => p.provider && !maybePostgres(p.provider)).map((p) => dirOf(p.path));
+  const otherDb = other.filter((d) => !prisma.some((p) => dirOf(p.path) === d && p.provider && maybePostgres(p.provider))).map((d) => `${d}migrations/`);
+  const isOther = (p) => p.endsWith("/migration.sql") && otherDb.some((d) => p.startsWith(d));
+  const sqlFiles = files.filter((f) => f.kind === "sql" && !isOther(f.path));
   const byPath = new Map(sqlFiles.map((f) => [f.path, f.text]));
   const notes = [];
   const unreadSql = unread.filter((u) => u.kind === "sql").map((u) => u.path);
-  const hidden = files.map((f) => ({ file: f.path, line: findBidi(f.text) })).filter((h) => h.line);
+  const hidden = files.filter((f) => f.kind !== "manifest").map((f) => ({ file: f.path, line: findBidi(f.text) })).filter((h) => h.line);
   if (hidden.length) notes.push({ code: "hidden-text", count: hidden.length, where: hidden.slice(0, 20) });
   const parsed = orderSqlFiles([...byPath.keys()]).map((p) => parseSqlFile(p, byPath.get(p)));
   const sb = supabaseFromCode(parsed, { unreadSql, texts: byPath });
@@ -23390,13 +23623,23 @@ async function buildMap({ files, unread = [], capped = null, dir = "." }, option
     const e = { platform: "supabase", kind: r.kind, schema: r.schema, name: r.name, columns: r.columns.map((c) => ({ ...c, from: ["migrations"] })), reach: r.reach, why: r.why, at: r.at, evidence: r.evidence, viaFunctions: r.viaFunctions, sources: ["migrations"] };
     seen.set(`${r.schema}\0${r.name}`, e);
   }
+  const byName = /* @__PURE__ */ new Map();
+  const columnsOf = (e) => {
+    if (!byName.has(e)) byName.set(e, new Map(e.columns.map((c) => [c.name, c])));
+    return byName.get(e);
+  };
   const addCols = (e, cols, src) => {
+    const has = columnsOf(e);
     for (const c of cols) {
-      const cur = e.columns.find((x) => x.name === c.name);
+      const cur = has.get(c.name);
       if (cur) {
         if (!cur.from.includes(src)) cur.from = [...cur.from, src];
         if (!cur.type && c.type) cur.type = c.type;
-      } else e.columns.push({ name: c.name, type: c.type ?? null, from: [src] });
+      } else {
+        const col = { name: c.name, type: c.type ?? null, from: [src] };
+        has.set(c.name, col);
+        e.columns.push(col);
+      }
     }
     if (!e.sources.includes(src)) e.sources.push(src);
   };
@@ -23424,6 +23667,39 @@ async function buildMap({ files, unread = [], capped = null, dir = "." }, option
     if (!seen.has(k)) seen.set(k, onlyFromCode("table", t.schema, t.name, t.at, "app code"));
     addCols(seen.get(k), [...t.columns].map((name) => ({ name })), "app code");
   }
+  const orm = [
+    ...prisma.flatMap((p) => p.tables.map((t) => ({ ...t, provider: p.provider, src: "Prisma schema" }))),
+    ...app.drizzle.map((t) => ({ ...t, src: "Drizzle schema" }))
+  ];
+  for (const t of orm) {
+    const pg2 = maybePostgres(t.provider);
+    let k = !pg2 ? `\0${t.provider}\0${t.name}` : t.schema == null ? `${t.at.file}\0${t.name}` : `${t.schema}\0${t.name}`;
+    let tag = !pg2 ? t.provider : t.schema == null ? t.at.file : null;
+    const cur = seen.get(k);
+    if (cur && cur.reach !== "unknown" && appRoot(cur.at?.file) !== appRoot(t.at.file)) {
+      const has = columnsOf(cur);
+      if (t.columns.some((c) => !has.has(c.name))) {
+        tag = appRoot(t.at.file) || ".";
+        k = `${tag}\0${k}`;
+      }
+    }
+    if (!seen.has(k)) {
+      const e = { ...onlyFromCode(t.kind, t.schema, t.name, t.at, t.src), tag, why: [`only the ${t.src} names it, and that doesn't say who can read it. On Supabase, a table made this way has Row Level Security off until someone turns it on`] };
+      if (tag != null) e.viaFunctions = [];
+      if (!pg2) Object.assign(e, { platform: "database", schema: null, why: [`it is in a ${t.provider} database, so your own server's code decides who can read it, and Data Map doesn't work that out`] });
+      seen.set(k, e);
+    }
+    addCols(seen.get(k), t.columns, t.src);
+  }
+  const partial = app.drizzle.filter((t) => t.spread);
+  if (partial.length) notes.push({ code: "schema-partial", count: partial.length, where: partial.slice(0, 20).map((t) => t.at) });
+  const cut = capped || unread.some((u) => ["too-large", "total-size-cap", "too-many-files"].includes(u.reason));
+  const named = String(root ?? "").split(/[\\/]/).slice(-2).some((x, i, a) => (i === a.length - 1 ? /supabase/i : /^supabase$/i).test(x));
+  const supabase = options.supabase || cut || named || app.types.size || signOfSupabase(files);
+  if (!supabase) {
+    for (const e of seen.values()) if (e.platform === "supabase") Object.assign(e, { platform: "database", reach: "unknown", why: [NO_SUPABASE], evidence: [], viaFunctions: [] });
+  }
+  if ([...seen.values()].some((e) => e.platform === "database")) notes.push({ code: supabase ? "other-database" : "no-supabase", count: 1, where: [] });
   for (const e of seen.values()) {
     delete e._src;
     entries.push(entry({ ...e, tableName: e.name }));
@@ -23470,8 +23746,8 @@ async function buildMap({ files, unread = [], capped = null, dir = "." }, option
   for (const e of rtEntries) entries.push(entry({ platform: "firebase", kind: "rtdb-path", name: e.name, reach: e.reach, why: e.why, at: e.at, sources: ["database.rules.json"] }));
   for (const c of app.rtdb.values()) {
     if (rtEntries.some((e) => e.firstSegment === c.name)) continue;
-    const root = rtEntries.find((e) => e.name.startsWith("/ "));
-    const reach = root && root.reach !== "service-role" ? root.reach : rtdbRules.length && !rtParsed.some((p) => p.unread) ? "service-role" : "unknown";
+    const root2 = rtEntries.find((e) => e.name.startsWith("/ "));
+    const reach = root2 && root2.reach !== "service-role" ? root2.reach : rtdbRules.length && !rtParsed.some((p) => p.unread) ? "service-role" : "unknown";
     const why = [rtdbRules.length ? reach === "service-role" ? "no .read rule in database.rules.json allows it" : "read through the root .read rule" : "the project has no database.rules.json; the rules may be set in the Firebase console"];
     entries.push(entry({ platform: "firebase", kind: "rtdb-path", name: c.name, reach, why, at: c.at, sources: ["app code"] }));
   }
@@ -23490,11 +23766,12 @@ async function buildMap({ files, unread = [], capped = null, dir = "." }, option
     mode: "code",
     dir,
     read: {
-      files: files.length,
-      sql: sqlFiles.length,
+      files: files.filter((f) => f.kind !== "manifest").length,
+      sql: files.filter((f) => f.kind === "sql").length,
       rules: rulesFiles.length,
-      code: files.length - sqlFiles.length - rulesFiles.length,
-      unread: unread.map((u) => ({ path: u.path, kind: u.kind, reason: u.reason })),
+      schema: prisma.length,
+      code: files.filter((f) => f.kind === "code").length,
+      unread: unread.filter((u) => u.kind !== "manifest").map((u) => ({ path: u.path, kind: u.kind, reason: u.reason })),
       capped
     },
     entries,
@@ -23524,7 +23801,7 @@ function finalize(result) {
   };
   return result;
 }
-var PERSONAL2, RANK2, KIND_ORDER;
+var PERSONAL2, RANK2, KIND_ORDER, maybePostgres, NO_SUPABASE, DB_PARTS, appRoot, dirOf;
 var init_map = __esm({
   "src/map.mjs"() {
     init_rolelock();
@@ -23532,12 +23809,22 @@ var init_map = __esm({
     init_supabase();
     init_firebase();
     init_appcode();
+    init_orm();
     init_reach();
     init_prompts2();
     init_version();
     PERSONAL2 = /* @__PURE__ */ new Set(["high", "medium"]);
     RANK2 = { high: 3, medium: 2, low: 1 };
     KIND_ORDER = ["table", "view", "bucket", "collection", "rtdb-path", "storage-path"];
+    maybePostgres = (p) => p == null || /^(postgres(ql)?|cockroachdb)$/.test(p);
+    NO_SUPABASE = "nothing in these files points to Supabase, so your own server's code decides who can read it, and Data Map doesn't work that out";
+    DB_PARTS = /* @__PURE__ */ new Set(["supabase", "prisma", "drizzle", "migrations", "db", "database", "schema", "schemas", "sql", "src", "lib", "server", "app"]);
+    appRoot = (p) => {
+      const parts = String(p ?? "").split("/").slice(0, -1);
+      const cut = parts.findIndex((x) => DB_PARTS.has(x));
+      return (cut < 0 ? parts : parts.slice(0, cut)).join("/");
+    };
+    dirOf = (p) => p.includes("/") ? p.slice(0, p.lastIndexOf("/") + 1) : "";
   }
 });
 
@@ -23643,7 +23930,7 @@ function render(result, { color = false } = {}) {
   const d = (t) => color ? `\x1B[2m${t}\x1B[22m` : t;
   const L2 = [];
   const r = result.read;
-  L2.push(b(`Data Map ${VERSION}`) + d(` \xB7 ${s(result.dir)} \xB7 read ${r.files} file${r.files === 1 ? "" : "s"} (${r.sql} SQL, ${r.rules} rules, ${r.code} code); ran none of it`));
+  L2.push(b(`Data Map ${VERSION}`) + d(` \xB7 ${s(result.dir)} \xB7 read ${r.files} file${r.files === 1 ? "" : "s"} (${r.sql} SQL, ${r.rules} rules, ${r.schema ? `${r.schema} Prisma, ` : ""}${r.code} code); ran none of it`));
   if (result.live) L2.push(d(`Live: asked ${result.live.asked} table${result.live.asked === 1 ? "" : "s"} for a row count with the public key; no rows were requested.`));
   L2.push("");
   for (const line of headline(result)) L2.push(line);
@@ -23684,9 +23971,10 @@ function render(result, { color = false } = {}) {
 function cantSee(result) {
   const out = [];
   out.push("Every data label is a guess from a column or folder name. Data Map never reads a value.");
-  out.push(result.live ? "Rules changed in the dashboard show up only for the tables live mode asked about." : "Rules changed in the Supabase or Firebase dashboard aren't in your files: run live mode on your own project (--live --mine) for Supabase tables.");
+  const hosted = result.entries.some((e) => e.platform !== "database") || !result.entries.length;
+  if (hosted) out.push(result.live ? "Rules changed in the dashboard show up only for the tables live mode asked about." : "Rules changed in the Supabase or Firebase dashboard aren't in your files: run live mode on your own project (--live --mine) for Supabase tables.");
   if (result.entries.some((e) => e.reach === "members")) out.push("Who passes a check: Data Map sees that the rule looks the caller up, not who is on the list or whether someone can add themselves to it.");
-  const unread = result.read.unread.filter((u) => u.kind !== "code");
+  const unread = result.read.unread.filter((u) => !["code", "manifest"].includes(u.kind));
   if (unread.length) out.push(`${unread.length} SQL or rules file${unread.length > 1 ? "s" : ""} couldn't be read (${unread.slice(0, 4).map((u) => `${s(u.path)}: ${u.reason}`).join("; ")}${unread.length > 4 ? "; ..." : ""}). Anything they could change is shown as unknown.`);
   const codeUnread = result.read.unread.filter((u) => u.kind === "code").length;
   if (codeUnread) out.push(`${codeUnread} code file${codeUnread > 1 ? "s were" : " was"} not read (too large, not text, or past the caps).`);
@@ -23699,6 +23987,9 @@ function cantSee(result) {
       "code-unparsed": `${n.count} code file${n.count > 1 ? "s" : ""} couldn't be parsed (${where2}); table names in them weren't collected.`,
       "rules-unparsed": `Part of a rules file couldn't be read (${where2}). Paths it could change are shown as unknown.`,
       "hidden-text": `Hidden characters (bidi controls or invisible text) are in ${n.count} file${n.count > 1 ? "s" : ""} (${where2}). They can make code read differently from how it runs.`,
+      "no-supabase": "Nothing in this folder points to Supabase, so Data Map gives no answer about who can read its tables. If the database is on Supabase, run it again with --supabase.",
+      "schema-partial": `${n.count === 1 ? "A Drizzle table takes" : `${n.count} Drizzle tables take`} some columns from another object, which Data Map doesn't follow, so those columns are missing here (${where2}).`,
+      "other-database": "Tables in a database that isn't Postgres are listed with their columns only: who can read them is up to your server's code.",
       "bucket-unreadable": `A storage bucket is created from a query Data Map couldn't read (${where2}).`,
       "left-out": [n.temp ? `${n.temp} TEMP table${n.temp > 1 ? "s" : ""} (from one-off scripts; they last one session and the API never serves them)` : "", n.test ? `${n.test} table${n.test > 1 ? "s" : ""} first created in a test folder` : ""].filter(Boolean).join(" and ") + " left out of the map."
     }[n.code];
@@ -23727,7 +24018,7 @@ function toMarkdown(result) {
   const L2 = [];
   L2.push(`# Data Map report`);
   L2.push("");
-  L2.push(`Data Map ${VERSION}. Folder: ${md(result.dir)}. Read ${result.read.files} files (${result.read.sql} SQL, ${result.read.rules} rules, ${result.read.code} code). No code was run.${result.live ? ` Live: ${result.live.asked} tables asked for a row count with the public key; no rows were requested.` : ""}`);
+  L2.push(`Data Map ${VERSION}. Folder: ${md(result.dir)}. Read ${result.read.files} file${result.read.files === 1 ? "" : "s"} (${result.read.sql} SQL, ${result.read.rules} rules, ${result.read.schema ? `${result.read.schema} Prisma, ` : ""}${result.read.code} code). No code was run.${result.live ? ` Live: ${result.live.asked} tables asked for a row count with the public key; no rows were requested.` : ""}`);
   L2.push("");
   for (const line of headline(result)) L2.push(md(line));
   L2.push("");
@@ -23992,13 +24283,14 @@ Usage
   datamap [folder] --sarif               findings as SARIF 2.1.0 (for code scanning)
   datamap [folder] --md report.md        write a Markdown report
   datamap [folder] --fail-on <level>     exit 1 if personal data is readable by: anyone, signed-in or unknown (and wider)
+  datamap [folder] --supabase            the database is on Supabase, though nothing in the folder says so
   datamap [folder] --live --mine --url https://<project>.supabase.co --key <public anon or publishable key>
                                          your own Supabase project only: ask each table the code names for a row
                                          count with the public key (never rows). The key can also come from
                                          DATAMAP_SUPABASE_KEY, the address from DATAMAP_SUPABASE_URL.
 
-Reads supabase/migrations and other .sql files, firestore.rules, storage.rules, database.rules.json, generated
-Supabase types and the app's own code. Every data label is a guess from a name; Data Map never reads a value.
+Reads supabase/migrations and other .sql files, Prisma and Drizzle schemas, firestore.rules, storage.rules,
+database.rules.json, generated Supabase types and the app's own code. Every data label is a guess from a name; Data Map never reads a value.
 Secret keys (service_role, sb_secret_) are refused.
 
 Exit codes: 0 map made; 1 --fail-on matched; 2 usage error, refused input, or a folder that
@@ -24021,6 +24313,7 @@ async function main() {
         md: { type: "string" },
         live: { type: "boolean" },
         mine: { type: "boolean" },
+        supabase: { type: "boolean" },
         url: { type: "string" },
         key: { type: "string" },
         "fail-on": { type: "string" },
@@ -24065,9 +24358,9 @@ async function main() {
     process.stderr.write(`Skipped ${walked.nested.length} folder${walked.nested.length === 1 ? "" : "s"} with their own git checkout (separate projects or worktrees): ${shown}. Run Data Map on one directly to map it.
 `);
   }
-  if (!(walked.files.size ?? walked.files.length) && !walked.unread?.length) fail("no SQL, rules or code files were found in this folder, so nothing was mapped. Give the folder that holds your app");
+  if (![...walked.files, ...walked.unread ?? []].some((f) => f.kind !== "manifest")) fail("no SQL, rules, Prisma or code files were found in this folder, so nothing was mapped. Give the folder that holds your app");
   const display = path3.isAbsolute(dirArg) ? path3.basename(walked.root) || "." : dirArg.split(path3.sep).join("/");
-  const result = await buildMap2({ files: walked.files, unread: walked.unread, capped: walked.capped, dir: display });
+  const result = await buildMap2({ files: walked.files, unread: walked.unread, capped: walked.capped, dir: display, root: walked.root }, { supabase: !!(o.supabase || o.live) });
   if (o.live) {
     const tables = result.entries.filter((e) => e.platform === "supabase" && (e.kind === "table" || e.kind === "view")).map((e) => ({ schema: e.schema ?? "public", name: e.name }));
     let live;

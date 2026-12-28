@@ -111,3 +111,13 @@ test("read against 343 hand-checked columns and 95,000 names from 556 public app
   assert.equal(got("age", "pets"), "dob:low");
   assert.equal(got("age", "patients"), "dob:medium");
 });
+
+test("review, 28 Dec: people in app_users and car_drivers, and money words that were lost", () => {
+  const top = (n, type, table) => classifyColumn(n, type, table)[0];
+  for (const [n, type, table] of [["date_of_birth", "date", "app_users"], ["medical_history", "text", "app_users"], ["dob", "date", "car_drivers"], ["diagnosis", "text", "device_patients"]]) assert.notEqual(top(n, type, table)?.confidence, "low", `${table}.${n}`);
+  assert.equal(top("dob", "date", "pet_profiles").confidence, "low");
+  for (const n of ["iban_key", "bank_account_key", "card_no", "card_num"]) assert.equal(top(n, "text", "x")?.category, "payment", n);
+  assert.equal(top("billing_name", "text", "x")?.category, "name");
+  assert.equal(top("billing_line1", "text", "x")?.category, "address");
+  assert.equal(top("blood_pressure_medication", "text", "x")?.category, "health");
+});

@@ -7,7 +7,9 @@
   Supabase anywhere we can see, and now get "unknown", with a prompt to check your own server's routes. Any mention of
   Supabase in the project keeps the old answer, and `--supabase` asks for it. `--fail-on anyone` no longer fails on such
   an app; `--fail-on unknown` does. JSON has a new `platform` value, `database`.
-- New: Prisma and Drizzle schemas are read, for tables and columns.
+- New: Prisma and Drizzle schemas are read, for tables and columns. A table of the same name in another app of the
+  repository, or in another schema, is listed on its own with "unknown".
+- Fixed: a `REVOKE` on every table in a file the Supabase CLI skips could make later tables look closed.
 - Fixed: Lovable's migrations from before August 2025 have a dash in their name. Data Map read them last, so an old rule
   could undo a newer one: a closed table could be called open, and an open one closed or unknown. They now run in order.
 - Labels, checked against 343 columns read by hand. Found now: `cnic`, `nic`, `nin`, `bvn`, `identidade`, ID cards,

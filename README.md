@@ -49,7 +49,7 @@ It reads:
 - Prisma (`*.prisma`) and Drizzle (`pgTable`, `mysqlTable`, `sqliteTable`): tables and columns. A schema never says who
   can read a table, so on its own it gives "unknown".
 - Whether the project uses Supabase at all: the word anywhere in the files above, or in a `package.json` or a similar
-  list of packages, a README or an HTML page. With no sign of it there is no public key, so Data Map says "unknown"
+  list of packages, a README, an example env file or a page. With no sign of it there is no public key, so Data Map says "unknown"
   and leaves "who can read it" to your server's code. If your database is on Supabase and the files never say so, add
   `--supabase`.
 - Firebase: `firestore.rules`, `storage.rules` and `database.rules.json`.
@@ -150,7 +150,7 @@ DATAMAP_SUPABASE_KEY=<your anon or publishable key> \
 ## Privacy rules
 
 - Reads only `.sql`, `.prisma`, Firebase rules and JavaScript or TypeScript files, and looks for the word "supabase" in
-  package lists, README files and HTML pages. Never follows a symlink, skips
+  package lists, README files, example env files (never `.env` itself), web pages and other source files. Never follows a symlink, skips
   `node_modules`, `.git` and build folders, and stops at fixed limits (5,000 files, 4 MB per SQL or rules file,
   1 MB per code file, 64 MB in all). A folder inside the project that has its own `.git` (a git worktree of
   another branch, or a nested repository) is a separate project: it is skipped and named on stderr, so another

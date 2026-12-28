@@ -5,7 +5,7 @@ import { classifyColumn, classifyContainerName, CATEGORY_ORDER } from "./classif
 import { supabaseFromCode, orderSqlFiles } from "./supabase.mjs";
 import { parseRulesFile, parseRtdbRules } from "./firebase.mjs";
 import { readAppCode } from "./appcode.mjs";
-import { parsePrisma, signOfSupabase } from "./orm.mjs";
+import { parsePrismaFiles, signOfSupabase } from "./orm.mjs";
 import { reachText, REACH_ORDER, anyOf as anyOfLevels } from "./reach.mjs";
 import { fixPromptFor } from "./prompts.mjs";
 import { VERSION } from "./version.mjs";
@@ -23,7 +23,7 @@ function mergeCats(list) {
   return [...m.values()].sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category));
 }
 
-function entry({ platform, kind, schema = null, name, columns = [], reach, why = [], at = null, evidence = [], sources = [], viaFunctions = [], tableName = null }) {
+function entry({ platform, kind, schema = null, name, columns = [], reach, why = [], at = null, evidence = [], sources = [], viaFunctions = [], tableName = null, tag = null }) {
   const cols = columns.map((c) => ({ name: c.name, type: c.type ?? null, categories: classifyColumn(c.name, c.type, tableName ?? name), from: c.from ?? sources }));
   const containerCats = ["bucket", "collection", "rtdb-path", "storage-path"].includes(kind) ? classifyContainerName(name) : [];
   // What a function hands back, narrowed to the personal columns of this table.
@@ -33,7 +33,7 @@ function entry({ platform, kind, schema = null, name, columns = [], reach, why =
     .filter((v) => v.columns.length);
   const categories = mergeCats([...cols.flatMap((c) => c.categories), ...containerCats]);
   return {
-    id: `${platform}:${kind}:${schema ? `${schema}.` : ""}${name}`,
+    id: `${platform}:${kind}:${schema ? `${schema}.` : ""}${name}${tag == null ? "" : `@${tag}`}`,
     platform,
     kind,
     schema,
@@ -64,16 +64,41 @@ export async function ensureParser(wasm) {
 // Postgres, or a provider the file doesn't name: only those can be Supabase's database.
 const maybePostgres = (p) => p == null || /^(postgres(ql)?|cockroachdb)$/.test(p);
 const NO_SUPABASE = "nothing in these files points to Supabase, so your own server's code decides who can read it, and Data Map doesn't work that out";
+// The folder of the app a database file belongs to: "apps/web/supabase/migrations/1.sql" -> "apps/web".
+const DB_PARTS = new Set(["supabase", "prisma", "drizzle", "migrations", "db", "database", "schema", "schemas", "sql", "src", "lib", "server", "app"]);
+const appRoot = (p) => {
+  const parts = String(p ?? "").split("/").slice(0, -1);
+  const cut = parts.findIndex((x) => DB_PARTS.has(x));
+  return (cut < 0 ? parts : parts.slice(0, cut)).join("/");
+};
+// One Prisma schema can be a folder of files with the datasource in one of them: each file belongs to the deepest
+// folder above it that has a datasource, or to the project's only datasource.
+function readPrisma(files) {
+  const homes = files.filter((f) => /^\s*datasource\s/m.test(f.text)).map((f) => dirOf(f.path));
+  const only = new Set(homes).size === 1 ? homes[0] : null;
+  const groups = new Map();
+  for (const f of files) {
+    const home = homes.filter((d) => f.path.startsWith(d)).sort((a, b) => b.length - a.length)[0] ?? only ?? dirOf(f.path);
+    if (!groups.has(home)) groups.set(home, []);
+    groups.get(home).push(f);
+  }
+  return [...groups.values()].flatMap((g) => {
+    const read = parsePrismaFiles(g);
+    const provider = read.find((p) => p.provider)?.provider ?? null;
+    return read.map((p) => ({ ...p, provider: p.provider ?? provider }));
+  });
+}
 const dirOf = (p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/") + 1) : "");
 
-export async function buildMap({ files, unread = [], capped = null, dir = "." }, options = {}) {
+export async function buildMap({ files, unread = [], capped = null, dir = ".", root = null }, options = {}) {
   await ensureParser(options.wasm);
-  const prisma = files.filter((f) => f.kind === "schema").map((f) => ({ path: f.path, ...parsePrisma(f.path, f.text) }));
+  const prisma = readPrisma(files.filter((f) => f.kind === "schema"));
   // A Prisma project on MySQL, SQLite or MongoDB: its migrations aren't Postgres, and its schema names every column.
   // Two schemas can share a folder; if either could be Postgres, the migrations are read.
   const other = prisma.filter((p) => p.provider && !maybePostgres(p.provider)).map((p) => dirOf(p.path));
   const otherDb = other.filter((d) => !prisma.some((p) => dirOf(p.path) === d && p.provider && maybePostgres(p.provider))).map((d) => `${d}migrations/`);
-  const sqlFiles = files.filter((f) => f.kind === "sql" && !otherDb.some((d) => f.path.startsWith(d)));
+  const isOther = (p) => p.endsWith("/migration.sql") && otherDb.some((d) => p.startsWith(d));
+  const sqlFiles = files.filter((f) => f.kind === "sql" && !isOther(f.path));
   const byPath = new Map(sqlFiles.map((f) => [f.path, f.text]));
   const notes = [];
   const unreadSql = unread.filter((u) => u.kind === "sql").map((u) => u.path);
@@ -92,13 +117,23 @@ export async function buildMap({ files, unread = [], capped = null, dir = "." },
     const e = { platform: "supabase", kind: r.kind, schema: r.schema, name: r.name, columns: r.columns.map((c) => ({ ...c, from: ["migrations"] })), reach: r.reach, why: r.why, at: r.at, evidence: r.evidence, viaFunctions: r.viaFunctions, sources: ["migrations"] };
     seen.set(`${r.schema}\u0000${r.name}`, e);
   }
+  const byName = new Map();
+  const columnsOf = (e) => {
+    if (!byName.has(e)) byName.set(e, new Map(e.columns.map((c) => [c.name, c])));
+    return byName.get(e);
+  };
   const addCols = (e, cols, src) => {
+    const has = columnsOf(e);
     for (const c of cols) {
-      const cur = e.columns.find((x) => x.name === c.name);
+      const cur = has.get(c.name);
       if (cur) {
         if (!cur.from.includes(src)) cur.from = [...cur.from, src];
         if (!cur.type && c.type) cur.type = c.type;
-      } else e.columns.push({ name: c.name, type: c.type ?? null, from: [src] });
+      } else {
+        const col = { name: c.name, type: c.type ?? null, from: [src] };
+        has.set(c.name, col);
+        e.columns.push(col);
+      }
     }
     if (!e.sources.includes(src)) e.sources.push(src);
   };
@@ -119,23 +154,39 @@ export async function buildMap({ files, unread = [], capped = null, dir = "." },
     addCols(seen.get(k), [...t.columns].map((name) => ({ name })), "app code");
   }
   // Prisma and Drizzle schemas: columns, never an answer about who can read them.
-  // Several files can hold one Prisma schema (a folder of them); the provider is in one of them.
-  const provider = prisma.find((p) => p.provider)?.provider ?? null;
   const orm = [
-    ...prisma.flatMap((p) => p.tables.map((t) => ({ ...t, provider: p.provider ?? provider, src: "Prisma schema" }))),
+    ...prisma.flatMap((p) => p.tables.map((t) => ({ ...t, provider: p.provider, src: "Prisma schema" }))),
     ...app.drizzle.map((t) => ({ ...t, src: "Drizzle schema" })),
   ];
   for (const t of orm) {
-    const k = maybePostgres(t.provider) ? `${t.schema}\u0000${t.name}` : `\u0000${t.provider}\u0000${t.name}`;
+    const pg = maybePostgres(t.provider);
+    let k = !pg ? `\u0000${t.provider}\u0000${t.name}` : t.schema == null ? `\u0001${t.at.file}\u0000${t.name}` : `${t.schema}\u0000${t.name}`;
+    let tag = !pg ? t.provider : t.schema == null ? t.at.file : null;
+    const cur = seen.get(k);
+    // Two apps in one repository can each have a "users" table in a database of their own. An answer worked out from one
+    // app's SQL says nothing about a column that only the other app's schema has.
+    if (cur && cur.reach !== "unknown" && appRoot(cur.at?.file) !== appRoot(t.at.file)) {
+      const has = columnsOf(cur);
+      if (t.columns.some((c) => !has.has(c.name))) {
+        tag = appRoot(t.at.file) || ".";
+        k = `\u0002${tag}\u0000${k}`;
+      }
+    }
     if (!seen.has(k)) {
-      seen.set(k, { ...onlyFromCode(t.kind, t.schema, t.name, t.at, t.src), why: [`only the ${t.src} names it, and that doesn't say who can read it. On Supabase, a table made this way has Row Level Security off until someone turns it on`] });
-      if (!maybePostgres(t.provider)) Object.assign(seen.get(k), { platform: "database", schema: null, viaFunctions: [], why: [`it is in a ${t.provider} database, so your own server's code decides who can read it, and Data Map doesn't work that out`] });
+      const e = { ...onlyFromCode(t.kind, t.schema, t.name, t.at, t.src), tag, why: [`only the ${t.src} names it, and that doesn't say who can read it. On Supabase, a table made this way has Row Level Security off until someone turns it on`] };
+      if (tag != null) e.viaFunctions = [];
+      if (!pg) Object.assign(e, { platform: "database", schema: null, why: [`it is in a ${t.provider} database, so your own server's code decides who can read it, and Data Map doesn't work that out`] });
+      seen.set(k, e);
     }
     addCols(seen.get(k), t.columns, t.src);
   }
+  const partial = app.drizzle.filter((t) => t.spread);
+  if (partial.length) notes.push({ code: "schema-partial", count: partial.length, where: partial.slice(0, 20).map((t) => t.at) });
   // "Anyone with the public key" is an answer about Supabase's API. With no sign of Supabase it would be a claim about
   // a key this app doesn't have, so the answer is unknown. Files left unread at a limit could hold the sign.
-  const supabase = options.supabase || capped || app.types.size || signOfSupabase(files);
+  const cut = capped || unread.some((u) => ["too-large", "total-size-cap", "too-many-files"].includes(u.reason));
+  const named = String(root ?? "").split(/[\\/]/).slice(-2).some((x, i, a) => (i === a.length - 1 ? /supabase/i : /^supabase$/i).test(x));
+  const supabase = options.supabase || cut || named || app.types.size || signOfSupabase(files);
   if (!supabase) for (const e of seen.values()) if (e.platform === "supabase") Object.assign(e, { platform: "database", reach: "unknown", why: [NO_SUPABASE], evidence: [], viaFunctions: [] });
   if ([...seen.values()].some((e) => e.platform === "database")) notes.push({ code: supabase ? "other-database" : "no-supabase", count: 1, where: [] });
   for (const e of seen.values()) {

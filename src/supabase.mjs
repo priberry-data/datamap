@@ -314,7 +314,14 @@ export function tempOnlyTables(parsedFiles) {
   return new Set([...temp].filter((n) => !normal.has(n)));
 }
 
-export function supabaseFromCode(files, { unreadSql = [], texts = new Map() } = {}) {
+// REVOKE on every table, on a schema or as a default: it narrows tables without naming them, so nothing later can tell
+// that a table's answer rests on it.
+const isRevoke = (n) => !!n && !n.is_grant;
+const blanketRevoke = (st) => (st.kind === "AlterDefaultPrivilegesStmt" && isRevoke(st.node?.action)) || (st.kind === "GrantStmt" && isRevoke(st.node) && (st.node.targtype === "ACL_TARGET_ALL_IN_SCHEMA" || st.node.objtype === "OBJECT_SCHEMA"));
+
+export function supabaseFromCode(given, { unreadSql = [], texts = new Map() } = {}) {
+  // Beside real migrations, a file the CLI doesn't apply may never have run: a blanket REVOKE in it proves nothing.
+  const files = given.some((p) => isAppliedPath(p.path)) ? given.map((p) => (isAppliedPath(p.path) || !p.statements.some(blanketRevoke) ? p : { ...p, statements: p.statements.filter((st) => !blanketRevoke(st)) })) : given;
   const parsedFiles = files.map((p) => (p.statements.some((st) => st.kind === "DoStmt") ? { ...p, statements: p.statements.flatMap((st) => (st.kind === "DoStmt" ? unroll(st) ?? [st] : [st])) } : p));
   const fullModel = buildModel(parsedFiles);
   const model = { ...fullModel, unknownEffects: fullModel.unknownEffects.map((u) => scopeUnknownEffect(u, texts)).filter(Boolean) };

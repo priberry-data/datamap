@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assertIsolatedHome, mapTree, find, runCli, tmpdir, writeTree, BANNED } from "./helpers.mjs";
-import { parsePrisma, signOfSupabase } from "../src/orm.mjs";
+import { parsePrismaFiles, signOfSupabase } from "../src/orm.mjs";
 import { render, toMarkdown } from "../src/report.mjs";
 import fs from "node:fs";
 
@@ -37,7 +37,7 @@ model Order {
 const SQL = `create table users (id uuid primary key, email text, passport_number text);`;
 
 test("a Prisma schema gives tables and columns by their database names, without relations", () => {
-  const { provider, tables } = parsePrisma("prisma/schema.prisma", PRISMA);
+  const { provider, tables } = parsePrismaFiles([{ path: "prisma/schema.prisma", text: PRISMA }])[0];
   assert.equal(provider, "postgresql");
   assert.deepEqual(tables.map((t) => t.name), ["users", "Order"]);
   assert.deepEqual(tables[0].columns.map((c) => `${c.name}:${c.type}`), ["id:text", "email:text", "phone_number:text", "dob:date", "site_url:text", "role:enum"]);
@@ -115,10 +115,10 @@ test("a MySQL or SQLite schema beside Supabase stays apart, and doesn't hide Pos
   const lite = PRISMA.replace('"postgresql"', '"sqlite"');
   const mig = { "prisma/migrations/20250101000000_init/migration.sql": SQL };
   const apart = await mapTree({ "README.md": "supabase", "prisma/schema.prisma": lite, ...mig });
-  assert.deepEqual(apart.entries.map((e) => e.id), ["database:table:Order", "database:table:users"]);
+  assert.deepEqual(apart.entries.map((e) => e.id), ["database:table:Order@sqlite", "database:table:users@sqlite"]);
   const both = await mapTree({ "README.md": "supabase", "prisma/recovery.prisma": lite, "prisma/schema.prisma": PRISMA, ...mig });
   assert.equal(both.entries.find((e) => e.id === "supabase:table:public.users").reach, "anyone");
-  assert.equal(both.entries.find((e) => e.id === "database:table:users").reach, "unknown");
+  assert.equal(both.entries.find((e) => e.id === "database:table:users@sqlite").reach, "unknown");
 });
 
 test("a folder with only a README or package.json has nothing to map", async () => {
@@ -162,4 +162,81 @@ export const users = createTable("user", (d) => ({ id: d.uuid(), phoneNumber: d.
     "src/db/index.ts": `export const db = drizzle(url, { casing: "snake_case" });`,
   });
   assert.deepEqual(find(r, "user").columns.map((c) => c.name), ["id", "phone_number", "email"]);
+});
+
+// ---- found by an independent review, 28 Dec 2026 ----
+const OWNER = "create table public.users(id uuid primary key, email text);\nalter table public.users enable row level security;\ncreate policy a on public.users for select to authenticated using (auth.uid() = id);\n";
+const col = (r, c) => r.entries.filter((e) => e.columns.some((x) => x.name === c));
+
+test("a blanket REVOKE in a file the Supabase CLI skips doesn't close later tables", async () => {
+  for (const sql of ["alter default privileges in schema public revoke all on tables from anon, authenticated;", "revoke all on all tables in schema public from anon, authenticated;", "revoke usage on schema public from anon, authenticated;"]) {
+    const skipped = await mapTree({ "supabase/migrations/20250103000000-lock.sql": sql, "supabase/migrations/20250101000000-lock.sql": sql, "supabase/migrations/20250102000000_users.sql": "create table public.users(id uuid primary key, email text);" });
+    assert.ok(["anyone", "unknown"].includes(find(skipped, "users").reach), sql);
+  }
+  const real = await mapTree({ "supabase/migrations/20250101000000_lock.sql": "alter default privileges in schema public revoke all on tables from anon, authenticated;", "supabase/migrations/20250102000000_users.sql": "create table public.users(id uuid primary key, email text);" });
+  assert.equal(find(real, "users").reach, "service-role");
+});
+
+test("another schema's or another app's table never borrows an answer", async () => {
+  const mig = { "supabase/migrations/20250101000000_a.sql": OWNER };
+  const pg = `import { pgSchema, text } from "drizzle-orm/pg-core"; export const hr = pgSchema("hr");`;
+  const use = `import { text } from "drizzle-orm/pg-core"; import { hr } from "./schemas"; export const u = hr.table("users", { ssn: text("ssn") });`;
+  for (const files of [
+    { ...mig, "src/db/schemas.ts": pg, "src/db/users.ts": use },
+    { ...mig, "src/db/schemas.ts": pg.replaceAll("pgSchema", "mysqlSchema").replace("pg-core", "mysql-core"), "src/db/users.ts": use },
+    { ...mig, "src/db/users.ts": use }, // nothing says which schema hr is
+    { "apps/web/supabase/migrations/20250101000000_a.sql": OWNER, "apps/api/prisma/schema.prisma": `datasource db {\n provider = "postgresql"\n}\nmodel User {\n email String\n ssn String\n @@map("users")\n}` },
+  ]) {
+    const r = await mapTree(files);
+    const [e, ...rest] = col(r, "ssn");
+    assert.equal(rest.length, 0);
+    assert.equal(e.reach, "unknown");
+    assert.equal(r.entries.filter((x) => x.name === "users").length, 2);
+    assert.equal(new Set(r.entries.map((x) => x.id)).size, r.entries.length);
+  }
+});
+
+test("one long line, many tables and many columns stay fast", async () => {
+  const t0 = Date.now();
+  const files = { "src/a.ts": `import "drizzle-orm"; h.table("u",{a:text("a")});/*${"a".repeat(900000)}*/`, "src/b.ts": `import "drizzle-orm";\n${`h.table("u",{a:text("a")});\n`.repeat(8000)}`, "prisma/schema.prisma": `model Big {\n${Array.from({ length: 50000 }, (_, i) => ` a${i} Int`).join("\n")}\n}` };
+  await mapTree(files);
+  assert.ok(Date.now() - t0 < 15000, `${Date.now() - t0} ms`);
+});
+
+test("more signs of Supabase, and a column called authenticated is not one", async () => {
+  const sql = "create table users(id int, email text);";
+  for (const f of [{ ".env.example": "NEXT_PUBLIC_SUPABASE_URL=" }, { "src/App.vue": "<script>import { createClient } from '@supabase/supabase-js'</script>" }, { "supabase/config.toml": "x = 1" }]) {
+    assert.equal(find(await mapTree({ "db/1.sql": sql, ...f }), "users").reach, "anyone", Object.keys(f)[0]);
+  }
+  const dir = tmpdir();
+  writeTree(dir, { "supabase/migrations/20250101000000_a.sql": sql, "big/a.sql": sql, "big/README.md": "x".repeat(1024 * 1024 + 1) });
+  for (const d of ["supabase", "supabase/migrations", "big"]) assert.equal((await runCli([`${dir}/${d}`, "--fail-on", "anyone"])).code, 1, d);
+  assert.equal(find(await mapTree({ "db/1.sql": "create table sessions(id int, email text, authenticated boolean);" }), "sessions").reach, "unknown");
+});
+
+test("only Prisma's own migrations are left out beside a SQLite schema", async () => {
+  const r = await mapTree({ "schema.prisma": `datasource db {\n provider = "sqlite"\n}\nmodel Note {\n id Int\n}`, "migrations/001.sql": "create table users(id int, email text);", "README.md": "supabase" });
+  assert.equal(find(r, "users").reach, "anyone");
+});
+
+test("a Prisma schema in several files, block comments, and names every object has", async () => {
+  const r = await mapTree({
+    "a/prisma/schema.prisma": `datasource db {\n provider = "mysql"\n}\nmodel Thing {\n id Int\n}`,
+    "b/prisma/schema/main.prisma": `datasource db {\n provider = "postgresql"\n}\n/* model Old {\n email String\n} */`,
+    "b/prisma/schema/user.prisma": `model User {\n id Int\n address Address?\n area Unsupported("geography(Point, 4326)")\n}`,
+    "b/prisma/schema/address.prisma": `model Address {\n id Int\n}`,
+    "src/x.ts": `import "drizzle-orm"; toString("people", { email: text("email") });`,
+  });
+  const u = find(r, "User");
+  assert.deepEqual(u.columns.map((c) => c.name), ["id", "area"]);
+  assert.equal(u.columns[1].categories[0].category, "location");
+  assert.ok(!u.why.join().includes("mysql"));
+  assert.ok(!r.entries.some((e) => ["Old", "people"].includes(e.name)));
+});
+
+test("Drizzle: an import under another name, a returned object, and a spread", async () => {
+  const r = await mapTree({ "src/s.ts": `import { pgTable as T, text } from "drizzle-orm/pg-core";\nexport const a = T("w", (t) => { return { ...base, email: t.text() }; });` });
+  assert.deepEqual(find(r, "w").columns.map((c) => c.name), ["email"]);
+  assert.ok(r.notes.some((n) => n.code === "schema-partial"));
+  assert.match(render(r), /takes some columns from another object/);
 });

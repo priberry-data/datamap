@@ -98,6 +98,7 @@ const RULES = [
   ["api_key", H, "api", "key"], ["api_key", H, "apikey"], ["api_key", H, "secret", "key"], ["api_key", H, "private", "key"],
   ["api_key", H, "access", "key"], ["api_key", H, "client", "secret"], ["api_key", H, "service", "role", "key"],
   ["api_key", H, "openai", "key"], ["api_key", H, "anthropic", "key"], ["api_key", H, "stripe", "key"], ["api_key", H, "webhook", "secret"],
+  ["name", M, "billing", "name"], ["address", M, "billing", "line1"], ["address", M, "billing", "line2"], ["address", M, "billing", "street"],
   // chat messages
   ["message", H, "message"], ["message", H, "messages"], ["message", H, "chat"], ["message", H, "conversation"], ["message", H, "dm"],
   ["message", H, "mensaje"], ["message", H, "mensagem"], ["message", H, "sandesh"], ["message", H, "transcript"],
@@ -127,11 +128,21 @@ const NOT = {
   name: ["arquivo", "archivo", "area", "processo", "setor", "insumo", "tela", "loja", "empresa", "branch", "group", "bot", "company", "produto", "producto"],
 };
 // "card" alone is a bank card only next to a word like these: sales by card, a card's layout and a report card are not.
-const CARD = new Set(["holder", "cardholder", "last", "four", "digits", "exp", "expiration", "data", "details", "info", "token", "encrypted", "masked"]);
+const CARD = new Set(["holder", "cardholder", "last", "four", "digits", "exp", "expiration", "data", "details", "info", "token", "encrypted", "masked", "no", "num"]);
 // billing_city and billing_contact_name are an address and a name, each with a label of its own.
 const BILLING_NOT = new Set(["name", "city", "state", "country", "zip", "postal", "street", "line1", "line2", "contact"]);
 // An age or a symptom in these tables is a pet's, a product's or a machine's.
 const THINGS = new Set(["pet", "pets", "animal", "animals", "product", "products", "item", "items", "character", "characters", "app", "apps", "vehicle", "vehicles", "car", "cars", "tyres", "device", "devices", "equipment", "machine", "machines", "repair", "repairs"]);
+const PERSON = /^(users?|drivers?|riders?|passengers?|patients?|customers?|clients?|members?|owners?|employees?|students?|staff|people|persons?|guests?|contacts?|usuarios?|clientes?|pacientes?)$/;
+// app_users and car_drivers are people; pet_profiles and user_devices are not.
+function aboutThings(table) {
+  const ws = words(table);
+  const last = ws[ws.length - 1] ?? "";
+  if (PERSON.test(last)) return false;
+  const things = ws.filter((w) => THINGS.has(w));
+  if (/^(profiles?|accounts?)$/.test(last)) return things.some((w) => !/^apps?$/.test(w));
+  return things.length > 0;
+}
 // Names that end in a word from META_LAST and are still the data itself.
 const KEEP_WHOLE = [["blood", "type"]];
 const ID_KEEP = new Set(["national", "voter", "tax", "upi", "kyc", "aadhaar", "aadhar", "passport", "pan", "email", "mail", "e"]);
@@ -198,7 +209,7 @@ export function classifyColumn(name, type = null, tableName = null) {
         // A uuid is a reference (votes.voter_id) or a one-time token, never a phone number or an ID card.
         if (fam === "uuid" && category !== "credential" && category !== "api_key") continue;
         // A pix_key is where the money goes; a pix_qr_code is one charge.
-        if (!(run[0] === "pix" && ws[ws.length - 1] === "key") && NOT[category]?.some((w) => ws.includes(w) && !run.includes(w))) continue;
+        if (!(["pix", "iban", "bank"].includes(run[0]) && ws[ws.length - 1] === "key") && !(category === "health" && ws.includes("blood")) && NOT[category]?.some((w) => ws.includes(w) && !run.includes(w))) continue;
         if (category === "credential" && run[0] === "pin" && hasRun(ws, ["pin", "code"])) continue;
         if (fam === "number" && ["email", "name", "credential", "api_key", "message", "health", "gov_id", "address"].includes(category) && !["pincode", "zip", "zipcode", "postcode", "cep"].some((w) => ws.includes(w))) continue;
         if (fam === "date" && !["dob", "health"].includes(category)) continue;
@@ -209,10 +220,10 @@ export function classifyColumn(name, type = null, tableName = null) {
         if (run.length === 1 && run[0] === "card" && ws.length > 1 && !ws.some((w) => CARD.has(w))) continue;
         // id_card_number and aadhaar_card_number are ID cards.
         if (category === "payment" && run[0] === "card" && /^(id|identity|electoral|voter|aadhaar|aadhar|pan|national)$/.test(ws[ws.indexOf("card") - 1] ?? "")) continue;
-        if (run[0] === "billing" && ws.some((w) => BILLING_NOT.has(w))) continue;
+        if (category === "payment" && run[0] === "billing" && ws.some((w) => BILLING_NOT.has(w))) continue;
         // "document_number" is a person's ID next to people or in a KYC table, and an invoice's or a file's elsewhere.
         const paper = category === "gov_id" && /^(document|numero)$/.test(run[0]) && !PEOPLE_TABLES.test(String(tableName ?? "").toLowerCase()) && !/kyc|identit|verif/i.test(String(tableName ?? ""));
-        const thing = ["dob", "health"].includes(category) && words(tableName).some((w) => THINGS.has(w));
+        const thing = ["dob", "health"].includes(category) && aboutThings(tableName);
         add(category, professional || paper || thing ? "low" : medical ? "medium" : confidence, "name");
       }
     }

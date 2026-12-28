@@ -6,7 +6,7 @@
 //              and the keys of objects passed to setDoc / addDoc / updateDoc / set / update / push next to them.
 // Only string literals count. A table name built at run time is not followed.
 import { parseTs } from "./rolelock.mjs";
-import { drizzleTable, tableCreators, SNAKE } from "./orm.mjs";
+import { drizzleTable, drizzleNames } from "./orm.mjs";
 
 const MAX_NODES = 400000;
 
@@ -112,29 +112,24 @@ export function readAppCode(files) {
     if (!map.has(name)) map.set(name, { name, columns: new Set(), at });
     return map.get(name);
   };
-  const snakeCase = files.some((f) => SNAKE.test(f.text));
+  const names = drizzleNames(files);
+  const maker = names.makers.size ? new RegExp(`(?<![\\w$])(${[...names.makers.keys()].map((n) => n.replace(/\$/g, "\\$")).join("|")})\\(`) : null;
   for (const f of files) {
     if (!/\.(m|c)?[jt]sx?$/.test(f.path)) continue;
     // Cheap test first: most files never touch a database.
-    if (!/\.from\(|collection\(|\bdoc\(|\bref\(|Tables|\.collection\(|\b(pg|mysql|sqlite)Table(Creator)?\b|\.table\(/.test(f.text)) continue;
+    if (!/\.from\(|collection\(|\bdoc\(|\bref\(|Tables|\.collection\(|\b(pg|mysql|sqlite)Table(Creator)?\b|\.table\(/.test(f.text) && !maker?.test(f.text)) continue;
     const r = parseTs(f.path.replace(/\.cjs$/, ".js").replace(/\.cts$/, ".ts"), f.text);
     if (!r.ok) {
       out.unparsed.push({ file: f.path, line: r.line ?? null, code: r.code });
       continue;
     }
     const at = (n) => ({ file: f.path, line: n.loc?.start?.line ?? null });
-    const creators = tableCreators(f.text);
     walkAst(r.ast, (n) => {
       if (n.type === "CallExpression" || n.type === "OptionalCallExpression") {
         const name = propName(n.callee);
         const callee = n.callee;
-        const dz = drizzleTable(n, strVal, { creators, snakeCase });
-        if (dz) {
-          // const hr = pgSchema("hr"); hr.table("staff", { ... })
-          const owner = callee?.type === "MemberExpression" && callee.object?.type === "Identifier" ? callee.object.name : null;
-          const schema = owner ? [...f.text.matchAll(/([A-Za-z_$][\w$]*)\s*=\s*pgSchema\(\s*["'`]([^"'`]+)["'`]\s*\)/g)].find((m) => m[1] === owner)?.[2] : null;
-          out.drizzle.push({ kind: "table", schema: schema ?? "public", ...dz, at: at(n) });
-        }
+        const dz = drizzleTable(n, strVal, names);
+        if (dz) out.drizzle.push({ kind: "table", ...dz, at: at(n) });
         // Supabase query builder
         if (name && (callee?.type === "MemberExpression" || callee?.type === "OptionalMemberExpression")) {
           if (name === "from" && strVal(n.arguments[0]) != null) {
