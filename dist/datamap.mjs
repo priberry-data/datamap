@@ -23489,7 +23489,7 @@ function fixPromptFor(e) {
     const kindWord = e.kind === "view" ? "view" : "table";
     const head = `In my Supabase project, the ${kindWord} ${t}${at} has ${what(e)}.`;
     const ownerPolicy = `add a SELECT policy so each signed-in user reads only their own rows, for example using ((select auth.uid()) = user_id) with the column that holds the owner's id`;
-    const pub = "If some columns really must be public, move only those into a separate view or table, leave the personal ones out, and grant select on it only to the roles that read it.";
+    const pub = "If some columns really must be public, move only those into a separate table with Row Level Security on and one read-only policy, leave the personal ones out, and grant select on it only to the roles that read it.";
     const end = "Write the change as a new migration, show it to me before applying it, and then list who can read this " + kindWord + " afterwards.";
     const policies = policyNames(e);
     const orm = ["Prisma", "Drizzle"].find((x) => e.sources.includes(`${x} schema`));
