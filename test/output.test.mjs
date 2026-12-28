@@ -170,3 +170,23 @@ test("a table without Row Level Security: the prompt looks at its old policies b
   const locked = await prompt({ "supabase/migrations/1_a.sql": t + "alter table public.members enable row level security;\ncreate policy a on public.members for select using (true);" });
   assert.doesNotMatch(locked, first); // Row Level Security is already on: the prompt names the open policy instead
 });
+
+// 28 Dec 2026: these prompts were followed word for word on test databases. An old open rule beside a new strict one kept
+// the data readable, and a policy for all commands also let the app save.
+test("a fix never leaves the old open rule beside the new one, on Supabase or Firebase", async () => {
+  const r = await mapTree({
+    "supabase/migrations/20260101000000_a.sql": `create table public.patients(id uuid primary key,user_id uuid,email text);alter table public.patients enable row level security;create policy a on public.patients for all using (true);
+      create table public.staff(id uuid primary key,email text);alter table public.staff enable row level security;create policy s on public.staff for select to authenticated using (true);
+      create view public.people as select id,email from auth.users;
+      insert into storage.buckets(id,name,public) values('passports','passports',false);create policy b on storage.objects for select to authenticated using (true);`,
+    "firestore.rules": "rules_version='2';service cloud.firestore{match /databases/{d}/documents{match /{document=**}{allow read, write: if true;} match /users/{userId}{allow read: if request.auth.uid==userId;}}}",
+    "a.js": `import {collection,addDoc,getFirestore} from "firebase/firestore"; addDoc(collection(getFirestore(),"users"),{email:"x",phone:"y"});`,
+  });
+  const p = (end) => r.fixes.find((f) => f.id.endsWith(end)).prompt;
+  assert.match(p(".patients"), /list every policy on public\.patients.*drop each policy that lets in more people.*also let the app save.*add policies for those too/);
+  assert.match(p(".staff"), /drop each that lets in more people.*a new one closes nothing.*If admins need to see every row/);
+  assert.match(p(".people"), /First find who reads this view.*auth\.users: it would stop working/);
+  assert.match(p(":passports"), /Drop each one that lets every signed-in user in \(if it also serves other buckets, narrow it/);
+  const fire = r.fixes.find((f) => f.id.startsWith("firebase:")).prompt;
+  assert.match(fire, /\{document=\*\*\}.*a stricter rule beside it changes nothing.*keep a write rule.*must then filter on the owner's id/);
+});

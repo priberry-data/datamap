@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.2 (28 December 2026)
+
+We followed Data Map's own fix prompts word for word on test databases. Some left the data open, and some broke the app.
+
+- Fixed: the prompts for a table, a storage bucket or a Firebase path that is open could add a strict rule and leave the open
+  one in place. The open one still wins. They now say to list every rule first and remove the open ones in the same change.
+  **If you followed one of these prompts before, run Data Map again.**
+- Fixed: replacing a policy written for all commands also stopped people saving. The prompt now asks for those rules too.
+- The prompt for a view asks who reads it first. Running it with the caller's rights can empty a public list, and breaks a view
+  that reads `auth.users`.
+- Firebase: a rule lower down can't take back what a higher one allows, and lists must filter on the owner.
+
 ## 0.3.1 (28 December 2026)
 
 - Fixed: the prompt for a table without Row Level Security could leave it open. Old policies do nothing while it is off, and start
