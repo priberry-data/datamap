@@ -1,7 +1,7 @@
 {
   "from": "https://github.com/priberry-data/rolelock",
-  "release": "v0.1.5",
-  "commit": "8dbef3f3564647c57d751758879cb20ca1efee6b",
+  "release": "v0.1.6",
+  "commit": "aae6a27d1c050b917cda8fae12f6f5c6c948fe97",
   "license": "Apache-2.0",
   "files": {
     "core/ids.mjs": "c585641b7494592bd2ddcc904e3628ecde9f4e55f8fa7f12ee2901b03e5953ff",
