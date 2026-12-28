@@ -153,3 +153,13 @@ test("a Prisma app on Supabase: turn Row Level Security on with no policy, unles
   const both = await mapTree({ ...app, "src/a.ts": `const { data } = await supabase.from("users").select("email");` });
   assert.match(both.fixes.find((f) => f.id.endsWith(".users")).prompt, /add a SELECT policy/);
 });
+
+test("Drizzle: a table creator, and column names made by the snake_case option", async () => {
+  const r = await mapTree({
+    "src/db/schema.ts": `import { pgTableCreator } from "drizzle-orm/pg-core";
+export const createTable = pgTableCreator((name) => \`shop_\${name}\`);
+export const users = createTable("user", (d) => ({ id: d.uuid(), phoneNumber: d.varchar({ length: 20 }), mail: d.text("email") }));`,
+    "src/db/index.ts": `export const db = drizzle(url, { casing: "snake_case" });`,
+  });
+  assert.deepEqual(find(r, "user").columns.map((c) => c.name), ["id", "phone_number", "email"]);
+});

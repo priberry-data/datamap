@@ -85,10 +85,19 @@ function builderOf(node) {
   return null;
 }
 
+// const createTable = pgTableCreator((name) => `shop_${name}`): the T3 starter's way. Map of local name -> provider.
+export function tableCreators(text) {
+  const out = new Map();
+  for (const m of text.matchAll(/\b([A-Za-z_$][\w$]*) = (pg|mysql|sqlite)TableCreator\(/g)) out.set(m[1], TABLE_CALL[`${m[2]}Table`]);
+  return out;
+}
+export const SNAKE = /\bcasing: ?["']snake_case["']/;
+const snake = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+
 // A call node -> { name, provider, columns } when it makes a Drizzle table, else null.
-export function drizzleTable(n, str) {
+export function drizzleTable(n, str, { creators = new Map(), snakeCase = false } = {}) {
   const c = n.callee;
-  let provider = c?.type === "Identifier" ? TABLE_CALL[c.name] : null;
+  let provider = c?.type === "Identifier" ? (Object.hasOwn(TABLE_CALL, c.name) ? TABLE_CALL[c.name] : creators.get(c.name)) : null;
   const viaSchema = !provider && c?.type === "MemberExpression" && !c.computed && c.property?.name === "table";
   if (!provider && !viaSchema) return null;
   const name = str(n.arguments[0]);
@@ -101,7 +110,7 @@ export function drizzleTable(n, str) {
     const key = p.key?.type === "Identifier" ? p.key.name : str(p.key);
     const b = builderOf(p.value);
     if (!key || !b) continue;
-    columns.push({ name: str(b.arguments[0]) ?? key, type: DRIZZLE_TYPES[b.callee?.name] ?? null });
+    columns.push({ name: str(b.arguments[0]) ?? (snakeCase ? snake(key) : key), type: Object.hasOwn(DRIZZLE_TYPES, b.callee?.name ?? "") ? DRIZZLE_TYPES[b.callee.name] : null });
   }
   // schema.table("x", { ... }) is a common shape in other libraries: it counts only when every value is a known builder.
   if (viaSchema && (!columns.length || columns.some((x) => x.type == null))) return null;
