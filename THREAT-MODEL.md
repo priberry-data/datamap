@@ -76,7 +76,7 @@ the official texts. Words a user could read as a guarantee are banned from all o
 
 - Firebase live mode (Firestore, Realtime Database and Storage are code mode only).
 - Supabase storage buckets in live mode, and sign-up settings.
-- Whether a Postgres database with Row Level Security is on Supabase. When a project's SQL uses it and nothing else names
-  another host, Data Map answers as if it were, because missing an open table is worse.
+- Whether a Postgres database with Row Level Security is on Supabase. When a project's SQL uses it, Data Map
+  answers as if it were, because missing an open table is worse.
 - Drizzle columns that come from another object (`...timestamps`): a note says how many tables have them.
 - Column-level grants are read as access to the whole table: the answer can be wider than reality, never narrower.
