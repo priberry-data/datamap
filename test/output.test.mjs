@@ -160,7 +160,7 @@ test("the prompt for an open bucket keeps profile pictures public and checks the
 
 test("a table without Row Level Security: the prompt looks at its old policies before the lock goes on", async () => {
   // Policies do nothing while Row Level Security is off, then start working when it is turned on.
-  const first = /First list the policies the table already has\..*drop each one that lets in more people than it should\. Then turn Row Level Security on/;
+  const first = /First list the policies the table already has\..*drop each one that lets in more people than it should\. Keep any marked restrictive.*Then turn Row Level Security on.*If the browser adds, changes or deletes rows/;
   const t = "create table public.members (id uuid primary key, user_id uuid, contact_email text, phone text);\n";
   const prompt = async (tree) => (await mapTree(tree)).fixes.find((f) => f.id.endsWith(".members")).prompt;
   assert.match(await prompt({ "supabase/migrations/1_a.sql": t }), first); // anyone
